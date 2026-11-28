@@ -1,19 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Instrument_Serif, Manrope } from "next/font/google";
+import { Inter } from "next/font/google";
 import { profile } from "@/data/portfolio";
 import "./globals.css";
 
-const body = Manrope({
+const body = Inter({
   variable: "--font-body",
   subsets: ["latin"],
-  display: "swap",
-});
-
-const editorial = Instrument_Serif({
-  variable: "--font-editorial",
-  subsets: ["latin"],
-  weight: "400",
-  style: ["normal", "italic"],
   display: "swap",
 });
 
@@ -42,7 +34,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f4f1eb",
+  themeColor: "#f5f5f7",
   colorScheme: "light",
 };
 
@@ -50,7 +42,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="id"
-      className={`${body.variable} ${editorial.variable} antialiased`}
+      className={`${body.variable} antialiased`}
     >
       <body className="flex min-h-screen flex-col">{children}</body>
     </html>

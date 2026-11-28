@@ -7,29 +7,38 @@ export default function Navbar() {
   const [open, setOpen] = useState(false);
 
   return (
-    <header className="fixed inset-x-0 top-0 z-40 border-b border-ink/10 bg-paper/90 backdrop-blur-xl">
-      <nav className="section-shell flex h-[4.75rem] items-center justify-between" aria-label="Navigasi utama">
+    <header
+      className="fixed inset-x-0 top-4 z-40 px-4 sm:top-5"
+      onPointerMove={(event) => {
+        const surface = (event.target as HTMLElement).closest<HTMLElement>(".glass");
+        if (!surface) return;
+        const rect = surface.getBoundingClientRect();
+        surface.style.setProperty("--glass-x", `${event.clientX - rect.left}px`);
+        surface.style.setProperty("--glass-y", `${event.clientY - rect.top}px`);
+      }}
+    >
+      <nav className="glass mx-auto flex h-14 max-w-4xl items-center justify-between rounded-full px-3 pl-5 shadow-[0_12px_40px_rgba(0,0,0,0.06)]" aria-label="Navigasi utama">
         <a href="#beranda" className="group flex items-center gap-3" aria-label="Kembali ke beranda">
-          <span className="flex size-9 items-center justify-center rounded-full border border-ink font-display text-xl italic transition-colors group-hover:bg-ink group-hover:text-paper">
+          <span className="flex size-8 items-center justify-center rounded-full bg-ink font-display text-sm font-semibold text-white">
             f
           </span>
-          <span className="hidden text-sm font-bold tracking-[-0.03em] sm:block">
+          <span className="hidden text-sm font-semibold tracking-[-0.03em] sm:block">
             {profile.name.split(" ").find((name) => name.toLowerCase().startsWith("faa")) ?? profile.name.split(" ")[0]}.
           </span>
         </a>
 
-        <ul className="hidden items-center gap-7 md:flex">
+        <ul className="hidden items-center gap-6 md:flex">
           {navLinks.filter((link) => link.href !== "#beranda").map((link) => (
             <li key={link.href}>
-              <a href={link.href} className="text-xs font-semibold text-muted transition-colors hover:text-ink">
+              <a href={link.href} className="text-[13px] font-normal text-ink/75 transition-colors hover:text-ink">
                 {link.label}
               </a>
             </li>
           ))}
         </ul>
 
-        <a href="#kontak" className="hidden rounded-full bg-ink px-5 py-2.5 text-xs font-bold text-paper transition-transform hover:-translate-y-0.5 md:block">
-          Mari berkolaborasi
+        <a href="#kontak" className="relative z-10 hidden rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition-all hover:bg-[#0077ed] hover:shadow-[0_6px_20px_rgba(0,113,227,0.25)] md:block">
+          Hubungi saya
         </a>
 
         <button
@@ -48,7 +57,7 @@ export default function Navbar() {
       </nav>
 
       {open && (
-        <div id="mobile-menu" className="border-t border-ink/10 bg-paper px-5 py-5 md:hidden">
+        <div id="mobile-menu" className="glass mx-auto mt-2 max-w-4xl animate-enter rounded-[28px] px-5 py-5 md:hidden">
           <ul className="space-y-1">
             {navLinks.map((link, index) => (
               <li key={link.href} className="flex items-baseline gap-4 border-b border-ink/10 py-3">

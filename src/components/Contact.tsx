@@ -20,7 +20,7 @@ export default function Contact() {
   return (
     <section id="kontak" className="bg-paper py-24 md:py-36">
       <div className="section-shell">
-        <Reveal className="grid gap-8 border-t border-ink/20 pt-6 md:grid-cols-[0.32fr_1fr]">
+        <Reveal className="glass rounded-[40px] p-8 md:p-16">
           <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted">04 / Kontak</p>
           <div>
             <h2 className="display-title text-[clamp(3.2rem,7.5vw,7.5rem)]">Punya ide?<br /><span className="editorial-word text-accent">Mari wujudkan.</span></h2>

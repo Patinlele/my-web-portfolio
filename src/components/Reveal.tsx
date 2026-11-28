@@ -37,8 +37,8 @@ export default function Reveal({
   return (
     <div
       ref={ref}
-      className={`${className} ${visible ? "animate-reveal" : "opacity-0"}`}
-      style={{ animationDelay: `${delay}ms` }}
+      className={`reveal ${visible ? "is-visible" : ""} ${className}`}
+      style={{ transitionDelay: `${delay}ms` }}
     >
       {children}
     </div>
