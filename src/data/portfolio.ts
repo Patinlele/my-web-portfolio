@@ -239,7 +239,6 @@ export const experiences: Experience[] = [
 export const navLinks = [
   { label: "Beranda", href: "#beranda" },
   { label: "Tentang", href: "#tentang" },
-  { label: "Karya", href: "#karya" },
   { label: "Galeri", href: "#galeri" },
   { label: "Pengalaman", href: "#pengalaman" },
   { label: "Kontak", href: "#kontak" },

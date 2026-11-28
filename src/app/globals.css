@@ -9,8 +9,8 @@
   --color-line: #d7d2c9;
   --color-accent: #b65335;
   --color-sage: #707a63;
-  --animate-reveal: reveal 0.85s cubic-bezier(0.2, 0.65, 0.3, 1) both;
-  --animate-enter: enter 0.8s cubic-bezier(0.2, 0.65, 0.3, 1) both;
+  --animate-reveal: reveal 1s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-enter: enter 1.1s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 :root {
@@ -19,6 +19,17 @@
   --muted: #66675f;
   --line: #d7d2c9;
   --accent: #b65335;
+  --ease-smooth: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Easing panjang memberi gerakan awal/akhir yang lembut, bukan linear. */
+a,
+button {
+  transition-timing-function: var(--ease-smooth);
+}
+
+img {
+  transition-timing-function: var(--ease-smooth);
 }
 
 * {
@@ -105,6 +116,89 @@ a {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes gallery-loop {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.gallery-track {
+  animation: gallery-loop 85s linear infinite;
+  will-change: transform;
+}
+
+.gallery-viewport {
+  animation: gallery-enter 1.1s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.gallery-viewport.is-paused .gallery-track,
+.gallery-viewport:focus-within .gallery-track {
+  animation-play-state: paused;
+}
+
+.gallery-card-inner {
+  transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.gallery-card:hover .gallery-card-inner,
+.gallery-card:focus-within .gallery-card-inner,
+.gallery-card-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.gallery-card > button {
+  transition: filter 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.gallery-card:hover > button,
+.gallery-card:focus-within > button {
+  filter: drop-shadow(0 20px 20px rgb(32 33 29 / 0.15));
+}
+
+.gallery-dialog {
+  animation: dialog-enter 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes gallery-enter {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dialog-enter {
+  from {
+    opacity: 0;
+    transform: translateY(30px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gallery-track {
+    animation: none;
+    width: auto;
+  }
+
+  .gallery-set[aria-hidden="true"] {
+    display: none;
+  }
+
+  .gallery-card-inner,
+  .gallery-card:hover .gallery-card-inner,
+  .gallery-card:focus-within .gallery-card-inner {
+    transform: none;
   }
 }
 

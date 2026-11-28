@@ -13,7 +13,7 @@ export default function Experience() {
     <section id="pengalaman" className="bg-[#e8e4dc] py-24 md:py-36">
       <div className="section-shell">
         <Reveal className="grid gap-8 border-t border-ink/20 pt-6 md:grid-cols-[0.32fr_1fr]">
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted">04 / Perjalanan</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted">03 / Perjalanan</p>
           <h2 className="display-title text-[clamp(3rem,6vw,6rem)]">Bertumbuh lewat<br /><span className="editorial-word text-accent">pengalaman.</span></h2>
         </Reveal>
 

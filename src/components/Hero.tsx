@@ -32,7 +32,7 @@ export default function Hero() {
           </p>
 
           <div className="mt-9 flex flex-wrap items-center gap-6">
-            <a href="#karya" className="group flex items-center gap-4 rounded-full bg-ink py-2 pl-6 pr-2 text-sm font-bold text-paper transition-transform hover:-translate-y-1">
+            <a href="#galeri" className="group flex items-center gap-4 rounded-full bg-ink py-2 pl-6 pr-2 text-sm font-bold text-paper transition-transform hover:-translate-y-1">
               Lihat karya
               <span className="flex size-10 items-center justify-center rounded-full bg-accent text-paper transition-transform group-hover:rotate-12">
                 <ArrowDown />
