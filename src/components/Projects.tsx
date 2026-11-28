@@ -1,92 +1,40 @@
-import Project, { projects } from "@/data/portfolio";
-
-// Warna lembut khas kartu Apple (latar pastel, tanpa gradien mencolok)
-const colorMap: Record<Project["color"], string> = {
-  indigo: "bg-[#e8f0fe]",
-  cyan: "bg-[#e3f6fa]",
-  emerald: "bg-[#e6f6ec]",
-  rose: "bg-[#fdeef0]",
-  amber: "bg-[#fdf3e0]",
-  violet: "bg-[#f3ecfd]",
-};
+import { projects } from "@/data/portfolio";
+import Reveal from "./Reveal";
 
 export default function Projects() {
   return (
-    <section id="karya" className="scroll-mt-12 bg-[#f5f5f7] py-24 md:py-32">
-      <div className="mx-auto max-w-5xl px-6">
-        <div className="text-center">
-          <h2 className="text-4xl font-semibold tracking-tight text-[#1d1d1f] md:text-[56px] md:leading-[1.07]">
-            Karya Saya.
-          </h2>
-          <p className="mx-auto mt-4 max-w-xl text-[17px] text-[#86868b] md:text-[21px]">
-            Dari aplikasi web sampai karya visual — video, foto, dan udara.
-          </p>
-        </div>
+    <section id="karya" className="bg-ink py-24 text-paper md:py-36">
+      <div className="section-shell">
+        <Reveal className="grid gap-8 md:grid-cols-[0.32fr_1fr]">
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-paper/50">02 / Pilihan karya</p>
+          <div className="flex flex-wrap items-end justify-between gap-6">
+            <h2 className="display-title text-[clamp(3rem,6vw,6rem)]">Yang saya<br /><span className="editorial-word text-[#d9a189]">kerjakan.</span></h2>
+            <p className="max-w-xs text-sm leading-7 text-paper/55">Eksplorasi lintas medium, dari pengembangan web hingga produksi visual.</p>
+          </div>
+        </Reveal>
 
-        <div className="mt-14 grid gap-5 sm:grid-cols-2">
-          {projects.map((project) => (
-            <article
-              key={project.title}
-              className="flex flex-col overflow-hidden rounded-[28px] bg-white"
-            >
-              {/* Thumbnail pastel dengan emoji */}
-              <div
-                className={`flex h-44 items-center justify-center ${colorMap[project.color]}`}
-              >
-                <span className="text-6xl">{project.emoji}</span>
-              </div>
-
-              <div className="flex flex-1 flex-col p-7">
-                {/* Kategori karya */}
-                <p className="text-[12px] font-medium uppercase tracking-wide text-[#86868b]">
-                  {project.category}
-                </p>
-                <h3 className="mt-1 text-[21px] font-semibold tracking-tight text-[#1d1d1f]">
-                  {project.title}
-                </h3>
-                <p className="mt-2 flex-1 text-[14px] leading-relaxed text-[#86868b]">
-                  {project.description}
-                </p>
-
-                {/* Tag alat/teknologi */}
-                <div className="mt-5 flex flex-wrap gap-2">
-                  {project.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="rounded-full bg-[#f5f5f7] px-3 py-1 text-[12px] font-medium text-[#1d1d1f]"
-                    >
-                      {tag}
-                    </span>
-                  ))}
+        <div className="mt-16 border-t border-paper/20">
+          {projects.map((project, index) => (
+            <Reveal key={project.title} delay={index * 60}>
+              <article className="group grid gap-5 border-b border-paper/20 py-8 transition-colors hover:bg-paper/[0.035] md:grid-cols-[0.32fr_0.65fr_1fr_auto] md:items-center md:gap-8 md:py-10">
+                <div className="flex items-center gap-5 md:block">
+                  <span className="font-display text-3xl italic text-paper/35">0{index + 1}</span>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#d9a189] md:mt-3">{project.category}</p>
                 </div>
-
-                {/* Link opsional — gaya link Apple "Selengkapnya >" */}
-                {(project.githubUrl || project.demoUrl) && (
-                  <div className="mt-6 flex items-center gap-6 text-[14px]">
-                    {project.githubUrl && (
-                      <a
-                        href={project.githubUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[#0066cc] hover:underline"
-                      >
-                        Lihat kode &gt;
-                      </a>
-                    )}
-                    {project.demoUrl && (
-                      <a
-                        href={project.demoUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[#0066cc] hover:underline"
-                      >
-                        Demo &gt;
-                      </a>
-                    )}
-                  </div>
-                )}
-              </div>
-            </article>
+                <h3 className="text-3xl font-medium tracking-[-0.045em] transition-transform duration-300 group-hover:translate-x-2 md:text-4xl">{project.title}</h3>
+                <div>
+                  <p className="max-w-md text-sm leading-7 text-paper/55">{project.description}</p>
+                  <p className="mt-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-paper/40">{project.tags.join(" · ")}</p>
+                  {(project.githubUrl || project.demoUrl) && (
+                    <div className="mt-4 flex gap-5 text-xs font-bold text-[#d9a189]">
+                      {project.githubUrl && <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">Lihat kode ↗</a>}
+                      {project.demoUrl && <a href={project.demoUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">Buka demo ↗</a>}
+                    </div>
+                  )}
+                </div>
+                <span className="hidden size-12 items-center justify-center rounded-full border border-paper/25 text-xl transition-all group-hover:rotate-45 group-hover:border-[#d9a189] group-hover:text-[#d9a189] lg:flex" aria-hidden="true">↗</span>
+              </article>
+            </Reveal>
           ))}
         </div>
       </div>

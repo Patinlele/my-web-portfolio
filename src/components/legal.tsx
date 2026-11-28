@@ -12,25 +12,21 @@ export function LegalPage({
   children: ReactNode;
 }) {
   return (
-    <main className="bg-white pt-12">
+    <main className="bg-paper">
       <div className="mx-auto max-w-3xl px-6 py-16 md:py-24">
-        <p className="text-[12px] font-medium uppercase tracking-wide text-[#86868b]">
-          Legal
-        </p>
-        <h1 className="mt-2 text-4xl font-semibold tracking-tight text-[#1d1d1f] md:text-5xl">
-          {title}
-        </h1>
-        <p className="mt-3 text-[13px] text-[#86868b]">
-          Terakhir diperbarui: {updated}
-        </p>
+        <Link href="/" className="inline-flex items-center gap-3 text-xs font-bold uppercase tracking-[0.12em] text-muted hover:text-ink">
+          <span className="flex size-9 items-center justify-center rounded-full border border-ink font-display text-xl normal-case italic tracking-normal text-ink">f</span>
+          Kembali ke portfolio
+        </Link>
+        <p className="mt-16 text-[10px] font-bold uppercase tracking-[0.2em] text-accent">Informasi legal</p>
+        <h1 className="display-title mt-5 text-5xl md:text-7xl">{title}</h1>
+        <p className="mt-5 text-xs text-muted">Terakhir diperbarui: {updated}</p>
 
-        {/* TODO: sesuaikan isi dengan data pribadimu sebelum dipublikasikan */}
-        <div className="mt-10 space-y-8">{children}</div>
+        {/* Sesuaikan isi dengan data pribadimu sebelum dipublikasikan */}
+        <div className="mt-14 space-y-10 border-t border-ink/20 pt-10">{children}</div>
 
-        <p className="mt-14 border-t border-black/10 pt-6 text-[14px]">
-          <Link href="/" className="text-[#0066cc] hover:underline">
-            &larr; Kembali ke beranda
-          </Link>
+        <p className="mt-14 border-t border-ink/20 pt-6 text-sm">
+          <Link href="/" className="font-bold text-accent underline underline-offset-4">&larr; Kembali ke beranda</Link>
         </p>
       </div>
     </main>
@@ -46,10 +42,8 @@ export function LegalSection({
 }) {
   return (
     <section>
-      <h2 className="text-[21px] font-semibold tracking-tight text-[#1d1d1f]">
-        {title}
-      </h2>
-      <div className="mt-3 space-y-3 text-[15px] leading-relaxed text-[#1d1d1f]/80">
+      <h2 className="text-2xl font-semibold tracking-[-0.035em] text-ink">{title}</h2>
+      <div className="mt-4 space-y-4 text-[15px] leading-8 text-muted [&_a]:text-accent [&_a]:underline [&_a]:underline-offset-4">
         {children}
       </div>
     </section>

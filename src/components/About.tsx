@@ -1,65 +1,46 @@
 import { about, profile } from "@/data/portfolio";
+import Reveal from "./Reveal";
 
 export default function About() {
   return (
-    <section id="tentang" className="scroll-mt-12 bg-white py-24 md:py-32">
-      <div className="mx-auto max-w-5xl px-6">
-        <h2 className="text-center text-4xl font-semibold tracking-tight text-[#1d1d1f] md:text-[56px] md:leading-[1.07]">
-          Tentang Saya.
-        </h2>
-
-        <div className="mt-14 grid gap-12 lg:grid-cols-[1fr_1.3fr]">
-          {/* Kolom kiri: kartu info */}
-          <div className="space-y-4">
-            {[
-              { label: "Nama", value: profile.name },
-              { label: "Role", value: profile.role },
-              { label: "Lokasi", value: profile.location },
-            ].map((item) => (
-              <div
-                key={item.label}
-                className="rounded-[20px] bg-[#f5f5f7] p-6"
-              >
-                <p className="text-[12px] font-medium uppercase tracking-wide text-[#86868b]">
-                  {item.label}
-                </p>
-                <p className="mt-1 text-[17px] font-semibold text-[#1d1d1f]">
-                  {item.value}
-                </p>
-              </div>
-            ))}
+    <section id="tentang" className="bg-paper py-24 md:py-36">
+      <div className="section-shell">
+        <Reveal className="grid gap-8 border-t border-ink/20 pt-6 md:grid-cols-[0.32fr_1fr]">
+          <div className="flex items-start justify-between md:block">
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted">01 / Tentang saya</p>
+            <p className="mt-5 hidden font-display text-2xl italic text-accent md:block">Technology, with a human touch.</p>
           </div>
-
-          {/* Kolom kanan: cerita + skill */}
           <div>
-            <div className="space-y-5">
-              {about.paragraphs.map((paragraph, i) => (
-                <p
-                  key={i}
-                  className="text-[17px] leading-relaxed text-[#1d1d1f] md:text-[19px]"
-                >
-                  {paragraph}
-                </p>
-              ))}
+            <h2 className="display-title max-w-4xl text-[clamp(2.8rem,5.8vw,5.5rem)]">
+              Kreatif di balik lensa.<br />
+              <span className="text-muted">Teliti di balik layar.</span>
+            </h2>
+            <div className="mt-10 grid gap-7 text-sm leading-7 text-muted md:grid-cols-2 md:gap-12 md:text-[15px] md:leading-8">
+              {about.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
             </div>
+            <div className="mt-10 flex flex-wrap gap-x-10 gap-y-3 border-b border-ink/15 pb-8 text-xs font-bold uppercase tracking-[0.1em]">
+              <span>{profile.location}</span>
+              <span>Informatika · UMN</span>
+              <span className="text-accent">Terbuka untuk kolaborasi</span>
+            </div>
+          </div>
+        </Reveal>
 
-            {/* Skillset dikelompokkan per kategori */}
-            {about.skillGroups.map((group) => (
-              <div key={group.category}>
-                <h3 className="mt-10 text-[12px] font-medium uppercase tracking-wide text-[#86868b]">
-                  {group.category}
-                </h3>
-                <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-20 grid gap-12 md:grid-cols-[0.32fr_1fr] md:gap-8">
+          <Reveal>
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted">Keahlian & perangkat</p>
+            <p className="mt-4 max-w-[14rem] font-display text-3xl italic leading-tight">Perangkat berubah.<br />Rasa ingin tahu tetap.</p>
+          </Reveal>
+          <div className="space-y-8">
+            {about.skillGroups.map((group, index) => (
+              <Reveal key={group.category} delay={index * 100} className="grid gap-5 border-t border-ink/15 pt-6 sm:grid-cols-[8rem_1fr]">
+                <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-accent">{group.category}</h3>
+                <ul className="flex flex-wrap gap-x-6 gap-y-3">
                   {group.items.map((skill) => (
-                    <span
-                      key={skill}
-                      className="rounded-full bg-[#f5f5f7] px-4 py-1.5 text-[14px] font-medium text-[#1d1d1f]"
-                    >
-                      {skill}
-                    </span>
+                    <li key={skill} className="text-sm text-muted transition-colors hover:text-ink">{skill}</li>
                   ))}
-                </div>
-              </div>
+                </ul>
+              </Reveal>
             ))}
           </div>
         </div>

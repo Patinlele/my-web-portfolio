@@ -1,58 +1,37 @@
 import { experiences } from "@/data/portfolio";
+import Reveal from "./Reveal";
 
-// Emoji penanda per jenis pengalaman
-const typeBadge: Record<string, string> = {
-  kerja: "💼",
-  organisasi: "🤝",
-  pendidikan: "🎓",
-  freelance: "✨",
+const typeLabel: Record<string, string> = {
+  kerja: "Pengalaman kerja",
+  organisasi: "Organisasi",
+  pendidikan: "Pendidikan",
+  freelance: "Proyek mandiri",
 };
 
 export default function Experience() {
   return (
-    <section
-      id="pengalaman"
-      className="scroll-mt-12 bg-[#f5f5f7] py-24 md:py-32"
-    >
-      <div className="mx-auto max-w-5xl px-6">
-        <div className="text-center">
-          <h2 className="text-4xl font-semibold tracking-tight text-[#1d1d1f] md:text-[56px] md:leading-[1.07]">
-            Pengalaman.
-          </h2>
-          <p className="mx-auto mt-4 max-w-xl text-[17px] text-[#86868b] md:text-[21px]">
-            Perjalanan saya sejauh ini — kerja, organisasi, dan proyek mandiri.
-          </p>
-        </div>
+    <section id="pengalaman" className="bg-[#e8e4dc] py-24 md:py-36">
+      <div className="section-shell">
+        <Reveal className="grid gap-8 border-t border-ink/20 pt-6 md:grid-cols-[0.32fr_1fr]">
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted">04 / Perjalanan</p>
+          <h2 className="display-title text-[clamp(3rem,6vw,6rem)]">Bertumbuh lewat<br /><span className="editorial-word text-accent">pengalaman.</span></h2>
+        </Reveal>
 
-        {/* Timeline kartu ala Apple */}
-        <div className="mx-auto mt-14 max-w-3xl space-y-4">
-          {experiences.map((exp) => (
-            <article
-              key={`${exp.role}-${exp.period}`}
-              className="rounded-[24px] bg-white p-7"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="flex items-start gap-4">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#f5f5f7] text-[20px]">
-                    {typeBadge[exp.type] ?? "📌"}
-                  </span>
-                  <div>
-                    <h3 className="text-[19px] font-semibold tracking-tight text-[#1d1d1f]">
-                      {exp.role}
-                    </h3>
-                    <p className="mt-0.5 text-[14px] font-medium text-[#0066cc]">
-                      {exp.organization}
-                    </p>
-                  </div>
+        <div className="mt-16 border-t border-ink/20">
+          {experiences.map((experience, index) => (
+            <Reveal key={`${experience.role}-${experience.period}`} delay={index * 60}>
+              <article className="grid gap-4 border-b border-ink/20 py-8 md:grid-cols-[0.32fr_0.85fr_1fr] md:gap-8 md:py-10">
+                <div>
+                  <p className="text-xs font-bold text-accent">{experience.period}</p>
+                  <p className="mt-2 text-[9px] font-bold uppercase tracking-[0.16em] text-muted">{typeLabel[experience.type]}</p>
                 </div>
-                <span className="rounded-full bg-[#f5f5f7] px-3 py-1 text-[12px] font-medium text-[#86868b]">
-                  {exp.period}
-                </span>
-              </div>
-              <p className="mt-4 text-[15px] leading-relaxed text-[#86868b]">
-                {exp.description}
-              </p>
-            </article>
+                <div>
+                  <h3 className="text-2xl font-medium leading-tight tracking-[-0.035em]">{experience.role}</h3>
+                  <p className="mt-2 font-display text-xl italic text-muted">{experience.organization}</p>
+                </div>
+                <p className="max-w-md text-sm leading-7 text-muted">{experience.description}</p>
+              </article>
+            </Reveal>
           ))}
         </div>
       </div>

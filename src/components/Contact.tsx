@@ -2,116 +2,44 @@
 
 import { useState } from "react";
 import { profile } from "@/data/portfolio";
+import Reveal from "./Reveal";
 
 export default function Contact() {
-  const [sent, setSent] = useState(false);
+  const [copied, setCopied] = useState(false);
 
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    // TODO: hubungkan ke layanan form seperti Formspree/Resend kalau mau
-    //       email benar-benar terkirim. Contoh:
-    //       fetch("https://formspree.io/f/IDKAMU", { method: "POST", body: new FormData(e.currentTarget) })
-    setSent(true);
+  async function copyEmail() {
+    try {
+      await navigator.clipboard.writeText(profile.email);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      window.location.href = `mailto:${profile.email}`;
+    }
   }
 
   return (
-    <section id="kontak" className="scroll-mt-12 bg-[#f5f5f7] py-24 md:py-32">
-      <div className="mx-auto max-w-5xl px-6">
-        <h2 className="text-center text-4xl font-semibold tracking-tight text-[#1d1d1f] md:text-[56px] md:leading-[1.07]">
-          Mari Bekerja Sama.
-        </h2>
-        <p className="mx-auto mt-4 max-w-xl text-center text-[17px] text-[#86868b] md:text-[21px]">
-          Punya project menarik, lowongan kerja, atau sekadar ingin
-          berdiskusi? Kirim pesan dan saya akan segera membalas.
-        </p>
-
-        <div className="mt-14 grid gap-6 lg:grid-cols-2">
-          {/* Kolom kiri: email langsung */}
-          <div className="flex flex-col justify-center rounded-[28px] bg-white p-10">
-            <p className="text-[21px] font-semibold text-[#1d1d1f]">
-              Email langsung
+    <section id="kontak" className="bg-paper py-24 md:py-36">
+      <div className="section-shell">
+        <Reveal className="grid gap-8 border-t border-ink/20 pt-6 md:grid-cols-[0.32fr_1fr]">
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted">05 / Kontak</p>
+          <div>
+            <h2 className="display-title text-[clamp(3.2rem,7.5vw,7.5rem)]">Punya ide?<br /><span className="editorial-word text-accent">Mari wujudkan.</span></h2>
+            <p className="mt-8 max-w-lg text-sm leading-7 text-muted md:text-base md:leading-8">
+              Terbuka untuk proyek kreatif, kolaborasi digital, atau sekadar bertukar pikiran. Ceritakan idemu lewat email.
             </p>
-            <p className="mt-2 text-[14px] leading-relaxed text-[#86868b]">
-              Lebih suka email? Klik alamat di bawah, saya balas secepatnya.
-            </p>
-            <a
-              href={`mailto:${profile.email}`}
-              className="mt-6 inline-block text-[17px] text-[#0066cc] hover:underline"
-            >
+            <div className="mt-10 flex flex-wrap items-center gap-5">
+              <a href={`mailto:${profile.email}?subject=Kolaborasi%20untuk%20Faathin`} className="group flex items-center gap-5 rounded-full bg-accent px-7 py-4 text-sm font-bold text-paper transition-transform hover:-translate-y-1">
+                Kirim email <span className="text-xl transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" aria-hidden="true">↗</span>
+              </a>
+              <button type="button" onClick={copyEmail} className="min-h-11 border-b border-ink/30 text-xs font-semibold text-muted transition-colors hover:border-ink hover:text-ink">
+                {copied ? "Email tersalin" : "Salin alamat email"}
+              </button>
+            </div>
+            <a href={`mailto:${profile.email}`} className="mt-14 inline-block break-all border-b border-ink/20 pb-3 text-xl tracking-tight transition-colors hover:border-accent hover:text-accent sm:text-3xl">
               {profile.email}
             </a>
           </div>
-
-          {/* Kolom kanan: form kontak */}
-          <div className="rounded-[28px] bg-white p-10">
-            {sent ? (
-              <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
-                <h3 className="text-[21px] font-semibold text-[#1d1d1f]">
-                  Pesan Terkirim
-                </h3>
-                <p className="text-[14px] text-[#86868b]">
-                  Terima kasih sudah menghubungi saya. Saya akan membalas
-                  secepatnya.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setSent(false)}
-                  className="mt-2 text-[14px] text-[#0066cc] hover:underline"
-                >
-                  Kirim pesan lain
-                </button>
-              </div>
-            ) : (
-              <form onSubmit={handleSubmit} className="space-y-5">
-                <div>
-                  <label htmlFor="name" className="block text-[14px] font-medium text-[#1d1d1f]">
-                    Nama
-                  </label>
-                  <input
-                    id="name"
-                    name="name"
-                    type="text"
-                    required
-                    placeholder="Nama kamu"
-                    className="mt-2 w-full rounded-[14px] bg-[#f5f5f7] px-4 py-3 text-[16px] text-[#1d1d1f] placeholder-[#86868b] outline-none transition-shadow focus:ring-2 focus:ring-[#0071e3]"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="email" className="block text-[14px] font-medium text-[#1d1d1f]">
-                    Email
-                  </label>
-                  <input
-                    id="email"
-                    name="email"
-                    type="email"
-                    required
-                    placeholder="kamu@example.com"
-                    className="mt-2 w-full rounded-[14px] bg-[#f5f5f7] px-4 py-3 text-[16px] text-[#1d1d1f] placeholder-[#86868b] outline-none transition-shadow focus:ring-2 focus:ring-[#0071e3]"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="message" className="block text-[14px] font-medium text-[#1d1d1f]">
-                    Pesan
-                  </label>
-                  <textarea
-                    id="message"
-                    name="message"
-                    rows={5}
-                    required
-                    placeholder="Ceritakan tentang project atau ide kamu..."
-                    className="mt-2 w-full resize-none rounded-[14px] bg-[#f5f5f7] px-4 py-3 text-[16px] text-[#1d1d1f] placeholder-[#86868b] outline-none transition-shadow focus:ring-2 focus:ring-[#0071e3]"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="w-full rounded-full bg-[#0071e3] px-6 py-3 text-[17px] text-white transition-colors hover:bg-[#0077ed]"
-                >
-                  Kirim Pesan
-                </button>
-              </form>
-            )}
-          </div>
-        </div>
+        </Reveal>
       </div>
     </section>
   );

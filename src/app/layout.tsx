@@ -1,34 +1,58 @@
-import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Instrument_Serif, Manrope } from "next/font/google";
+import { profile } from "@/data/portfolio";
 import "./globals.css";
 
-// Inter sangat mirip SF Pro (font khas Apple). Di macOS, fallback
-// -apple-system otomatis memakai SF Pro asli.
-const sfLike = Inter({
-  variable: "--font-sf",
+const body = Manrope({
+  variable: "--font-body",
   subsets: ["latin"],
+  display: "swap",
+});
+
+const editorial = Instrument_Serif({
+  variable: "--font-editorial",
+  subsets: ["latin"],
+  weight: "400",
+  style: ["normal", "italic"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Muhammad Faathin Naufal - Multimedia & Creative",
-  description:
-    "Portfolio Nama Kamu — pengembang web serta kreator video, foto, dan drone. Lihat karya, pengalaman, dan cara menghubungi saya.",
-  keywords: ["portfolio", "web developer", "videografi", "fotografi", "drone"],
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL ??
+      "https://my-portfolio-ashy-nine-31.vercel.app"
+  ),
+  title: `${profile.name} — ${profile.role}`,
+  description: profile.tagline,
+  keywords: [
+    "portfolio",
+    "multimedia",
+    "web developer",
+    "videografi",
+    "fotografi",
+    "drone",
+  ],
   openGraph: {
-    title: "Muhammad Faathin Naufal - Multimedia & Creative",
-    description:
-      "Pengembang web serta kreator video, foto, dan drone. Lihat karya dan pengalaman saya.",
+    title: `${profile.name} — ${profile.role}`,
+    description: profile.tagline,
     type: "website",
+    locale: "id_ID",
+    images: [{ url: profile.photo, alt: `Foto ${profile.name}` }],
   },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#f4f1eb",
+  colorScheme: "light",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="id"
-      className={`${sfLike.variable} h-full antialiased`}
+      className={`${body.variable} ${editorial.variable} antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="flex min-h-screen flex-col">{children}</body>
     </html>
   );
 }

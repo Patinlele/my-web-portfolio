@@ -7,70 +7,59 @@ export default function Navbar() {
   const [open, setOpen] = useState(false);
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 bg-white/70 backdrop-blur-xl backdrop-saturate-150">
-      <nav className="mx-auto flex h-12 max-w-5xl items-center justify-between px-6">
-        <a
-          href="#beranda"
-          className="text-[17px] font-semibold tracking-tight text-[#1d1d1f]"
-        >
-          {profile.name}
+    <header className="fixed inset-x-0 top-0 z-40 border-b border-ink/10 bg-paper/90 backdrop-blur-xl">
+      <nav className="section-shell flex h-[4.75rem] items-center justify-between" aria-label="Navigasi utama">
+        <a href="#beranda" className="group flex items-center gap-3" aria-label="Kembali ke beranda">
+          <span className="flex size-9 items-center justify-center rounded-full border border-ink font-display text-xl italic transition-colors group-hover:bg-ink group-hover:text-paper">
+            f
+          </span>
+          <span className="hidden text-sm font-bold tracking-[-0.03em] sm:block">
+            {profile.name.split(" ").find((name) => name.toLowerCase().startsWith("faa")) ?? profile.name.split(" ")[0]}.
+          </span>
         </a>
 
-        {/* Menu desktop */}
-        <ul className="hidden items-center gap-8 md:flex">
-          {navLinks.map((link) => (
+        <ul className="hidden items-center gap-7 md:flex">
+          {navLinks.filter((link) => link.href !== "#beranda").map((link) => (
             <li key={link.href}>
-              <a
-                href={link.href}
-                className="text-[12px] text-[#1d1d1f]/80 transition-colors hover:text-[#1d1d1f]"
-              >
+              <a href={link.href} className="text-xs font-semibold text-muted transition-colors hover:text-ink">
                 {link.label}
               </a>
             </li>
           ))}
         </ul>
 
-        {/* Tombol menu mobile */}
+        <a href="#kontak" className="hidden rounded-full bg-ink px-5 py-2.5 text-xs font-bold text-paper transition-transform hover:-translate-y-0.5 md:block">
+          Mari berkolaborasi
+        </a>
+
         <button
           type="button"
-          aria-label="Buka menu"
-          onClick={() => setOpen((v) => !v)}
-          className="flex h-9 w-9 items-center justify-center rounded-full text-[#1d1d1f] transition-colors hover:bg-black/5 md:hidden"
+          aria-label={open ? "Tutup menu" : "Buka menu"}
+          aria-expanded={open}
+          aria-controls="mobile-menu"
+          onClick={() => setOpen((value) => !value)}
+          className="flex size-11 items-center justify-center md:hidden"
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-            {open ? (
-              <>
-                <line x1="5" y1="5" x2="19" y2="19" />
-                <line x1="19" y1="5" x2="5" y2="19" />
-              </>
-            ) : (
-              <>
-                <line x1="4" y1="8" x2="20" y2="8" />
-                <line x1="4" y1="16" x2="20" y2="16" />
-              </>
-            )}
-          </svg>
+          <span className="relative block h-4 w-5">
+            <span className={`absolute left-0 top-1 h-px w-5 bg-ink transition-transform ${open ? "translate-y-1 rotate-45" : ""}`} />
+            <span className={`absolute bottom-1 left-0 h-px w-5 bg-ink transition-transform ${open ? "-translate-y-1 -rotate-45" : ""}`} />
+          </span>
         </button>
       </nav>
 
-      {/* Garis tipis di bawah navbar, khas Apple */}
-      <div className="h-px bg-black/10" />
-
-      {/* Menu mobile */}
       {open && (
-        <ul className="border-b border-black/10 bg-white/90 px-6 py-3 backdrop-blur-xl md:hidden">
-          {navLinks.map((link) => (
-            <li key={link.href}>
-              <a
-                href={link.href}
-                onClick={() => setOpen(false)}
-                className="block py-2.5 text-[14px] text-[#1d1d1f]"
-              >
-                {link.label}
-              </a>
-            </li>
-          ))}
-        </ul>
+        <div id="mobile-menu" className="border-t border-ink/10 bg-paper px-5 py-5 md:hidden">
+          <ul className="space-y-1">
+            {navLinks.map((link, index) => (
+              <li key={link.href} className="flex items-baseline gap-4 border-b border-ink/10 py-3">
+                <span className="text-[10px] text-muted">0{index + 1}</span>
+                <a href={link.href} onClick={() => setOpen(false)} className="text-2xl font-medium tracking-tight">
+                  {link.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </header>
   );
