@@ -27,8 +27,20 @@ export const about = {
     {
       category: "Teknologi",
       items: [
-
-
+        "C",
+        "Kotlin",
+        "Java",
+        "JavaScript",
+        "TypeScript",
+        "React",
+        "Next.js",
+        "Node.js",
+        "Tailwind CSS",
+        "HTML & CSS",
+        "Git & GitHub",
+        "REST API",
+        "SQL",
+        "Python",
       ],
     },
     {
