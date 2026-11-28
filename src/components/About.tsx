@@ -3,7 +3,7 @@ import Reveal from "./Reveal";
 
 export default function About() {
   return (
-    <section id="tentang" className="bg-[#f5f5f7] py-24 md:py-36">
+    <section id="tentang" className="bg-paper py-24 md:py-36">
       <div className="section-shell">
         <Reveal className="grid gap-8 border-t border-ink/20 pt-6 md:grid-cols-[0.32fr_1fr]">
           <div className="flex items-start justify-between md:block">
@@ -15,7 +15,7 @@ export default function About() {
               Kreatif di balik lensa.<br />
               <span className="text-muted">Teliti di balik layar.</span>
             </h2>
-            <div className="mt-10 grid gap-7 text-sm leading-7 text-muted md:grid-cols-2 md:gap-12 md:text-[15px] md:leading-8">
+            <div className="mt-10 grid gap-7 text-base leading-8 text-muted md:grid-cols-2 md:gap-12 md:text-[17px] md:leading-8">
               {about.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
             </div>
             <div className="mt-10 flex flex-wrap gap-x-10 gap-y-3 border-b border-ink/15 pb-8 text-xs font-bold uppercase tracking-[0.1em]">
@@ -37,7 +37,7 @@ export default function About() {
                 <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-accent">{group.category}</h3>
                 <ul className="flex flex-wrap gap-x-6 gap-y-3">
                   {group.items.map((skill) => (
-                    <li key={skill} className="rounded-full bg-white/65 px-3 py-1.5 text-xs font-medium text-ink/70 shadow-sm transition-all hover:bg-white hover:text-accent">{skill}</li>
+                    <li key={skill} className="rounded-full bg-surface/65 px-3 py-1.5 text-sm font-semibold text-ink/75 shadow-sm transition-all hover:bg-surface hover:text-accent">{skill}</li>
                   ))}
                 </ul>
               </Reveal>

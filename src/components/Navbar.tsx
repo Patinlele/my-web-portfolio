@@ -1,14 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { navLinks, profile } from "@/data/portfolio";
+import ThemeToggle from "./ThemeToggle";
 
 export default function Navbar() {
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    function update() {
+      setScrolled(window.scrollY > 48);
+      if (window.scrollY > 200) setOpen(false);
+    }
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
 
   return (
     <header
-      className="fixed inset-x-0 top-4 z-40 px-4 sm:top-5"
+      className={`fixed inset-x-0 z-40 px-4 transition-all duration-700 ${scrolled ? "top-3" : "top-5 sm:top-7"}`}
       onPointerMove={(event) => {
         const surface = (event.target as HTMLElement).closest<HTMLElement>(".glass");
         if (!surface) return;
@@ -17,9 +29,9 @@ export default function Navbar() {
         surface.style.setProperty("--glass-y", `${event.clientY - rect.top}px`);
       }}
     >
-      <nav className="glass mx-auto flex h-14 max-w-4xl items-center justify-between rounded-full px-3 pl-5 shadow-[0_12px_40px_rgba(0,0,0,0.06)]" aria-label="Navigasi utama">
+      <nav className={`glass navbar-shell mx-auto flex items-center justify-between rounded-full px-3 pl-5 transition-all duration-700 ${scrolled ? "is-scrolled h-13 max-w-[49rem]" : "h-[4.5rem] max-w-5xl"}`} aria-label="Navigasi utama">
         <a href="#beranda" className="group flex items-center gap-3" aria-label="Kembali ke beranda">
-          <span className="flex size-8 items-center justify-center rounded-full bg-ink font-display text-sm font-semibold text-white">
+          <span className={`flex items-center justify-center rounded-full bg-ink font-display font-bold text-paper transition-all duration-700 ${scrolled ? "size-8 text-sm" : "size-10 text-base"}`}>
             f
           </span>
           <span className="hidden text-sm font-semibold tracking-[-0.03em] sm:block">
@@ -37,10 +49,15 @@ export default function Navbar() {
           ))}
         </ul>
 
-        <a href="#kontak" className="relative z-10 hidden rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition-all hover:bg-[#0077ed] hover:shadow-[0_6px_20px_rgba(0,113,227,0.25)] md:block">
-          Hubungi saya
-        </a>
+        <div className="hidden items-center gap-4 md:flex">
+          <ThemeToggle compact={scrolled} />
+          <a href="#kontak" className="relative z-10 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-all hover:bg-[#0077ed] hover:shadow-[0_6px_20px_rgba(0,113,227,0.25)]">
+            Hubungi saya
+          </a>
+        </div>
 
+        <div className="flex items-center gap-2 md:hidden">
+          <ThemeToggle compact />
         <button
           type="button"
           aria-label={open ? "Tutup menu" : "Buka menu"}
@@ -54,6 +71,7 @@ export default function Navbar() {
             <span className={`absolute bottom-1 left-0 h-px w-5 bg-ink transition-transform ${open ? "-translate-y-1 -rotate-45" : ""}`} />
           </span>
         </button>
+        </div>
       </nav>
 
       {open && (

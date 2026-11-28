@@ -39,11 +39,7 @@ export default function Hero() {
   }, []);
 
   return (
-    <section ref={sectionRef} id="beranda" className="hero-stage relative flex min-h-svh flex-col overflow-hidden bg-white pt-24">
-      <div className="pointer-events-none absolute -left-48 top-24 size-[32rem] rounded-full bg-[#c4e5ff]/45 blur-[120px] hero-orb" aria-hidden="true" />
-      <div className="pointer-events-none absolute -right-48 bottom-0 size-[36rem] rounded-full bg-[#e8e1f5]/45 blur-[130px] hero-orb hero-orb-second" aria-hidden="true" />
-      <div className="pointer-events-none absolute left-1/2 top-1/3 size-80 -translate-x-1/2 rounded-full bg-[#c4edff]/45 blur-[100px]" aria-hidden="true" />
-
+    <section ref={sectionRef} id="beranda" className="hero-stage relative flex min-h-svh flex-col overflow-hidden bg-surface pt-28 md:pt-32">
       <div className="section-shell relative grid flex-1 items-center gap-12 py-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:py-14">
         <div className="hero-copy relative z-10 animate-enter">
           <div className="glass inline-flex items-center gap-2 rounded-full px-4 py-2 text-[11px] font-medium text-ink/70">
@@ -53,7 +49,7 @@ export default function Hero() {
 
           <h1 className="display-title mt-8 text-[clamp(3.3rem,7vw,7.3rem)]">
             Ide yang hidup.<br />
-            <span className="bg-gradient-to-r from-[#0071e3] via-[#5e5ce6] to-[#af52de] bg-clip-text text-transparent">Cerita yang nyata.</span>
+            <span className="editorial-word text-accent">Cerita yang nyata.</span>
           </h1>
 
           <p className="mt-8 max-w-[34rem] text-base leading-8 text-muted md:text-[19px] md:leading-8">
@@ -67,7 +63,7 @@ export default function Hero() {
                 <ArrowDown />
               </span>
             </a>
-            <a href={`mailto:${profile.email}`} className="glass rounded-full border-ink/10 bg-white/70 px-6 py-3 text-sm font-medium text-accent shadow-[0_5px_20px_rgba(0,0,0,0.06)] transition-all hover:bg-white">
+            <a href={`mailto:${profile.email}`} className="glass rounded-full border-ink/10 bg-surface/70 px-6 py-3 text-sm font-semibold text-accent shadow-[0_5px_20px_rgba(0,0,0,0.06)] transition-all hover:bg-surface">
               Ayo ngobrol
             </a>
           </div>
@@ -84,7 +80,7 @@ export default function Hero() {
         <div className="relative mx-auto w-full max-w-[32rem] animate-enter lg:mx-0" style={{ animationDelay: "200ms" }}>
           <div className="hero-photo-frame relative aspect-[4/4.65] overflow-hidden bg-[#d8e3ed] shadow-[0_35px_80px_rgba(40,70,110,0.16)]">
             <Image src={profile.photo} alt={`${profile.name}, ${profile.role}`} fill priority sizes="(max-width: 1024px) 90vw, 42vw" className="object-cover object-[48%_center] scale-[1.07] transition-transform duration-1000 hover:scale-[1.1]" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#112a40]/20 via-transparent to-white/10" aria-hidden="true" />
+            <div className="absolute inset-0 border-y border-white/10" aria-hidden="true" />
             <div className="absolute inset-0 rounded-[inherit] border border-white/30" aria-hidden="true" />
           </div>
           <div className="glass absolute -left-4 bottom-10 rounded-[22px] px-5 py-4 sm:-left-10">
