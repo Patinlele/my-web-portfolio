@@ -27,6 +27,9 @@ export const about = {
     {
       category: "Teknologi",
       items: [
+          "C",
+          "Kotlin",
+          "Java",
         "JavaScript",
         "TypeScript",
         "React",
