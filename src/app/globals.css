@@ -180,6 +180,90 @@ img { transition-timing-function: var(--ease-smooth); }
 .gallery-dialog { animation: dialog-enter 0.65s var(--ease-smooth) both; }
 @keyframes dialog-enter { from { opacity: 0; transform: translateY(30px) scale(0.94); } to { opacity: 1; transform: translateY(0) scale(1); } }
 
+/* Easter egg: hanya tombol kecil yang menerima pointer, bukan overlay seluruh layar. */
+.cockroach-layer { position: fixed; inset: 0; z-index: 35; pointer-events: none; overflow: hidden; }
+.cockroach {
+  position: absolute;
+  left: -64px;
+  top: -43px;
+  width: 128px;
+  height: 86px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  will-change: transform;
+  filter: drop-shadow(2px 5px 3px rgb(0 0 0 / 0.28));
+}
+.cockroach-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  animation: cockroach-scuttle 0.23s ease-in-out infinite alternate;
+  transform-origin: 48% 50%;
+}
+.cockroach:hover .cockroach-image { filter: brightness(1.12); }
+.cockroach:focus-visible { outline: 2px dashed var(--accent); outline-offset: -10px; border-radius: 50%; }
+@keyframes cockroach-scuttle {
+  from { transform: rotate(-2deg) scaleX(0.98) translateY(-1px); }
+  to { transform: rotate(2deg) scaleX(1.02) translateY(1px); }
+}
+.slime-splat { position: absolute; width: 0; height: 0; pointer-events: none; }
+.slime-puddle {
+  position: absolute;
+  left: -57px;
+  top: -29px;
+  width: 114px;
+  height: 58px;
+  border-radius: 45% 55% 60% 40% / 58% 42% 58% 42%;
+  background: #67c92c;
+  box-shadow: inset 7px 8px 9px rgb(207 255 154 / 0.5), inset -6px -7px 8px rgb(37 111 7 / 0.28), 0 4px 5px rgb(0 0 0 / 0.15);
+  animation: slime-spread 0.65s var(--ease-smooth) both, slime-wobble 3s ease-in-out 0.7s infinite alternate;
+}
+.slime-puddle::after {
+  content: "";
+  position: absolute;
+  left: 24px;
+  top: 12px;
+  width: 32px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgb(224 255 187 / 0.65);
+  transform: rotate(-12deg);
+}
+.slime-drop {
+  position: absolute;
+  left: calc(var(--drop-size) / -2);
+  top: calc(var(--drop-size) / -2);
+  width: var(--drop-size);
+  height: var(--drop-size);
+  border-radius: 50%;
+  background: #67c92c;
+  animation: slime-drop 0.75s var(--ease-smooth) var(--drop-delay) both;
+}
+@keyframes slime-spread {
+  from { opacity: 0; transform: scale(0.05, 1.4); }
+  55% { opacity: 1; transform: scale(1.25, 0.7); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes slime-drop {
+  from { opacity: 1; transform: translate(0, 0) scale(1.4); }
+  70% { opacity: 1; transform: translate(var(--drop-x), var(--drop-y)) scale(0.8); }
+  to { opacity: 0.8; transform: translate(var(--drop-x), var(--drop-y)) scale(0.55); }
+}
+@keyframes slime-wobble {
+  from { transform: scale(1) rotate(-1deg); }
+  to { transform: scale(1.06, 0.94) rotate(1deg); }
+}
+@media (max-width: 640px) {
+  .cockroach { left: -48px; top: -32px; width: 96px; height: 64px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cockroach-layer { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .reveal { opacity: 1; filter: none; transform: none; }

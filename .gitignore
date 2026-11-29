@@ -1,3 +1,6 @@
+# Sementara untuk pengolahan aset lokal
+/.tmp-assets/
+
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
