@@ -2,12 +2,18 @@
 
 import Link from "next/link";
 import { useSite } from "./SiteProvider";
+import SpandukCloth from "./SpandukCloth";
 
 export default function Hero() {
   const { lang, t } = useSite();
 
   return (
-    <section id="beranda" className="pt-28 pb-10 md:pt-48 md:pb-12">
+    <section id="beranda" className="pb-12 pt-[74px] md:pb-16">
+      {/* Full-page edge-to-edge stage with zero horizontal cropping */}
+      <div className="mb-10 w-full md:mb-14">
+        <SpandukCloth />
+      </div>
+
       <div className="site-container">
         <h1 key={lang} className="hero-headline max-w-[780px] text-fg">
           {t.hero.words.map((word, idx) => (
