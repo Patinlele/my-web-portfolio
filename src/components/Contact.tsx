@@ -1,73 +1,194 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { profile } from "@/data/portfolio";
-import Reveal from "./Reveal";
+import { useSite } from "./SiteProvider";
+import { MagneticButton } from "./MagneticPill";
+import { playSuccess } from "@/lib/sfx";
 
 export default function Contact() {
+  const { t, contactOpen, setContactOpen } = useSite();
+  const [name, setName] = useState("");
+  const [topicIdx, setTopicIdx] = useState(0);
+  const [email, setEmail] = useState("");
+  const [notes, setNotes] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "success" | "error">("idle");
   const [feedback, setFeedback] = useState("");
 
-  async function sendMessage(event: FormEvent<HTMLFormElement>) {
+  const activeTopic = t.contact.topics[topicIdx] ?? t.contact.topics[0];
+
+  useEffect(() => {
+    if (!contactOpen) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setContactOpen(false);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [contactOpen, setContactOpen]);
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
+    const composedMessage = `Name: ${name.trim()}\nTopic: ${activeTopic}\n\n${notes.trim() || "Looking forward to connecting."}`;
+
     setStatus("sending");
     setFeedback("");
     try {
       const response = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: data.get("email"), message: data.get("message"), website: data.get("website") }),
+        body: JSON.stringify({
+          email: email.trim(),
+          message: composedMessage,
+          website: data.get("website"),
+        }),
       });
-      const result = await response.json() as { error?: string };
-      if (!response.ok) throw new Error(result.error || "Pesan belum dapat dikirim.");
-      form.reset();
+      const result = (await response.json()) as { error?: string };
+      if (!response.ok) throw new Error(result.error || t.contact.errorFallback);
+      setName("");
+      setEmail("");
+      setNotes("");
       setStatus("success");
-      setFeedback("Pesanmu berhasil dikirim. Terima kasih—aku akan membalas melalui email.");
+      playSuccess();
+      setFeedback(t.contact.success);
     } catch (error) {
       setStatus("error");
-      setFeedback(error instanceof Error ? error.message : "Pesan belum dapat dikirim. Silakan coba lagi.");
+      setFeedback(error instanceof Error ? error.message : t.contact.errorFallback);
     }
   }
 
   return (
-    <section id="kontak" className="bg-paper py-24 md:py-36">
-      <div className="section-shell">
-        <Reveal className="glass rounded-[36px] p-7 md:p-14">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-muted">04 / Kontak</p>
-          <div className="mt-8 grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
-            <div>
-              <h2 className="display-title text-[clamp(3.2rem,5.5vw,5.5rem)]">Punya ide?<br /><span className="editorial-word text-accent">Mari wujudkan.</span></h2>
-              <p className="mt-7 max-w-md text-base leading-8 text-muted">
-                Ceritakan proyek atau idemu. Pesan akan langsung masuk ke email saya, dan balasan akan dikirim ke alamat yang kamu tulis.
-              </p>
-              <a href={`mailto:${profile.email}`} className="mt-8 inline-block break-all border-b border-ink/20 pb-2 text-lg font-semibold tracking-tight transition-colors hover:border-accent hover:text-accent">
-                {profile.email}
-              </a>
-            </div>
-            <form onSubmit={sendMessage} className="space-y-5">
-              <div>
-                <label htmlFor="contact-email" className="mb-2 block text-sm font-semibold">Email kamu</label>
-                <input id="contact-email" name="email" type="email" autoComplete="email" required maxLength={254} placeholder="nama@email.com" className="min-h-14 w-full rounded-2xl border border-ink/12 bg-surface/65 px-5 text-base text-ink outline-none transition-all placeholder:text-muted/70 focus:border-accent focus:ring-4 focus:ring-accent/10" />
-              </div>
-              <div>
-                <label htmlFor="contact-message" className="mb-2 block text-sm font-semibold">Pesan</label>
-                <textarea id="contact-message" name="message" required minLength={10} maxLength={5000} rows={5} placeholder="Ceritakan ide, proyek, atau kolaborasi yang kamu inginkan..." className="w-full resize-y rounded-2xl border border-ink/12 bg-surface/65 px-5 py-4 text-base leading-7 text-ink outline-none transition-all placeholder:text-muted/70 focus:border-accent focus:ring-4 focus:ring-accent/10" />
-              </div>
-              <div className="absolute -left-[10000px] top-auto size-px overflow-hidden" aria-hidden="true">
-                <label htmlFor="contact-website">Jangan isi kolom ini</label>
-                <input id="contact-website" name="website" type="text" tabIndex={-1} autoComplete="off" />
-              </div>
-              <button type="submit" disabled={status === "sending"} className="group flex min-h-14 w-full items-center justify-center gap-3 rounded-full bg-accent px-7 text-base font-semibold text-white transition-all hover:bg-[#0077ed] disabled:cursor-wait disabled:opacity-60">
-                {status === "sending" ? "Mengirim..." : "Kirim pesan"}
-                {status !== "sending" && <span className="text-xl transition-transform group-hover:translate-x-1" aria-hidden="true">↗</span>}
-              </button>
-              <p className={`min-h-6 text-sm leading-6 ${status === "success" ? "text-[#248a3d] dark:text-[#30d158]" : "text-muted"}`} role="status" aria-live="polite">{feedback}</p>
-            </form>
+    <div
+      aria-hidden={!contactOpen}
+      inert={!contactOpen}
+      className={`fixed inset-0 z-50 transition-opacity duration-300 ${
+        contactOpen ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
+      }`}
+    >
+      <div
+        onClick={() => setContactOpen(false)}
+        className="absolute inset-0 bg-[#140700]/45 backdrop-blur-[2px]"
+      />
+
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label={t.contact.label}
+        data-open={contactOpen}
+        className="contact-sheet absolute inset-y-0 right-0 flex w-full max-w-[30rem] flex-col justify-between overflow-y-auto border-l border-line bg-bg p-7 text-fg shadow-2xl sm:p-10"
+      >
+        <div>
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-medium text-label">{t.contact.label}</span>
+            <button
+              type="button"
+              onClick={() => setContactOpen(false)}
+              aria-label={t.contact.close}
+              className="shelf-btn"
+            >
+              ×
+            </button>
           </div>
-        </Reveal>
-      </div>
-    </section>
+
+          <form onSubmit={onSubmit} className="mt-10 space-y-7">
+            <div className="text-[1.3rem] font-normal leading-[1.6] tracking-[-0.02em] text-fg sm:text-[1.42rem]">
+              <span>{t.contact.part1}</span>
+              <input
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={t.contact.namePlaceholder}
+                aria-label={t.contact.namePlaceholder}
+                className="inline w-40 border-0 border-b border-line bg-transparent pb-0.5 text-fg outline-none transition-colors placeholder:text-muted/60 focus:border-fg"
+              />
+              <span>{t.contact.part2}</span>
+              <span className="inline-flex flex-wrap gap-1.5 py-1 align-baseline">
+                {t.contact.topics.map((item, idx) => (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => setTopicIdx(idx)}
+                    className={`btn-glow cursor-pointer rounded-full border px-3 py-0.5 text-sm font-medium transition-colors ${
+                      topicIdx === idx
+                        ? "border-fg bg-solid-bg text-solid-fg"
+                        : "border-line text-muted hover:border-fg/40 hover:text-fg"
+                    }`}
+                  >
+                    {item}
+                  </button>
+                ))}
+              </span>
+              <span>{t.contact.part3}</span>
+              <input
+                type="email"
+                required
+                maxLength={254}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder={t.contact.emailPlaceholder}
+                aria-label={t.contact.emailPlaceholder}
+                className="inline w-56 border-0 border-b border-line bg-transparent pb-0.5 text-fg outline-none transition-colors placeholder:text-muted/60 focus:border-fg"
+              />
+              <span>.</span>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between text-xs text-muted">
+                <label htmlFor="sheet-notes">{t.contact.notesLabel}</label>
+                <span>{notes.length}/1300</span>
+              </div>
+              <textarea
+                id="sheet-notes"
+                rows={4}
+                maxLength={1300}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder={t.contact.notesPlaceholder}
+                className="mt-2.5 w-full resize-none rounded-xl border border-line bg-surface p-4 text-sm leading-relaxed text-fg outline-none transition-colors placeholder:text-muted/60 focus:border-fg"
+              />
+            </div>
+
+            <div className="absolute -left-[10000px] top-auto size-px overflow-hidden" aria-hidden="true">
+              <label htmlFor="sheet-website">Leave blank</label>
+              <input id="sheet-website" name="website" type="text" tabIndex={-1} autoComplete="off" />
+            </div>
+
+            <MagneticButton
+              type="submit"
+              disabled={status === "sending"}
+              className="w-full disabled:cursor-wait disabled:opacity-60"
+            >
+              {status === "sending" ? t.contact.sending : t.contact.send}
+            </MagneticButton>
+
+            {feedback && (
+              <p
+                role="status"
+                aria-live="polite"
+                className={`text-sm ${status === "error" ? "text-[#b42318]" : "text-muted"}`}
+              >
+                {feedback}
+              </p>
+            )}
+          </form>
+        </div>
+
+        <div className="mt-10 flex items-center justify-between border-t border-line pt-6 text-sm text-muted">
+          <a href={`mailto:${profile.email}`} className="transition-colors hover:text-fg">
+            {profile.email}
+          </a>
+          <a
+            href={profile.socials.linkedin}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="transition-colors hover:text-fg"
+          >
+            LinkedIn ↗
+          </a>
+        </div>
+      </aside>
+    </div>
   );
 }

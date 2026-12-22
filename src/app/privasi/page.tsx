@@ -47,7 +47,7 @@ export default function PrivacyPolicyPage() {
           Karena situs ini tidak mengumpulkan data pribadi di server, tidak
           ada profil yang bisa dihapus. Untuk data yang pernah kamu kirim
           lewat email, kamu bisa meminta penghapusan dengan menghubungi{" "}
-          <a href={`mailto:${profile.email}`} className="text-[#0066cc] hover:underline">
+          <a href={`mailto:${profile.email}`}>
             {profile.email}
           </a>
           .

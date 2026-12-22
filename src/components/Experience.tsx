@@ -1,35 +1,46 @@
-import { experiences } from "@/data/portfolio";
-import Reveal from "./Reveal";
+"use client";
 
-const typeLabel: Record<string, string> = {
-  kerja: "Pengalaman kerja",
-  organisasi: "Organisasi",
-  pendidikan: "Pendidikan",
-  freelance: "Proyek mandiri",
-};
+import Reveal from "./Reveal";
+import { useSite } from "./SiteProvider";
+import { MagneticButton } from "./MagneticPill";
 
 export default function Experience() {
+  const { t, setContactOpen } = useSite();
+
   return (
-    <section id="pengalaman" className="bg-surface py-24 md:py-36">
-      <div className="section-shell">
-        <Reveal className="grid gap-8 border-t border-ink/20 pt-6 md:grid-cols-[0.32fr_1fr]">
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted">03 / Perjalanan</p>
-          <h2 className="display-title text-[clamp(3rem,6vw,6rem)]">Bertumbuh lewat<br /><span className="editorial-word text-accent">pengalaman.</span></h2>
+    <section id="pengalaman" className="pb-20 pt-28 md:pb-24 md:pt-32">
+      <div className="site-container">
+        <Reveal className="mb-16 flex flex-col items-start gap-6">
+          <p className="text-base font-medium text-label">{t.experience.eyebrow}</p>
+          <h2 className="section-tagline text-fg">{t.experience.tagline}</h2>
+          <MagneticButton onClick={() => setContactOpen(true)} className="mt-2">
+            {t.experience.cta}
+          </MagneticButton>
         </Reveal>
 
-        <div className="mt-16 border-t border-ink/20">
-          {experiences.map((experience, index) => (
-            <Reveal key={`${experience.role}-${experience.period}`} delay={index * 60}>
-              <article className="grid gap-4 border-b border-ink/10 py-8 transition-all duration-700 hover:rounded-[28px] hover:bg-paper hover:px-6 md:grid-cols-[0.32fr_0.85fr_1fr] md:gap-8 md:py-10">
+        <div className="border-t border-line">
+          {t.experience.roles.map((exp, idx) => (
+            <Reveal key={`${exp.role}-${exp.period}`} delay={idx * 55}>
+              <article className="program-row grid cursor-default items-baseline gap-x-8 gap-y-3 border-b border-line py-8 md:grid-cols-[1fr_1fr_auto]">
                 <div>
-                  <p className="text-xs font-bold text-accent">{experience.period}</p>
-                  <p className="mt-2 text-[9px] font-bold uppercase tracking-[0.16em] text-muted">{typeLabel[experience.type]}</p>
+                  <h3 className="article-title text-fg">{exp.role}</h3>
+                  <p className="mt-1.5 text-[0.833rem] text-muted">
+                    {exp.organization} · {exp.period}
+                  </p>
                 </div>
-                <div>
-                  <h3 className="text-3xl font-bold leading-tight tracking-[-0.035em]">{experience.role}</h3>
-                  <p className="mt-2 text-base font-medium text-muted">{experience.organization}</p>
+
+                <p className="line-clamp-2 text-[0.913rem] leading-[1.58] text-muted">
+                  {exp.description}
+                </p>
+
+                <div className="flex items-center justify-between gap-4 md:justify-end">
+                  <span className="text-xs font-medium uppercase tracking-[0.06em] text-muted md:hidden">
+                    {exp.type}
+                  </span>
+                  <span className="program-row__arrow text-lg text-fg" aria-hidden="true">
+                    →
+                  </span>
                 </div>
-                <p className="max-w-md text-base leading-8 text-muted">{experience.description}</p>
               </article>
             </Reveal>
           ))}

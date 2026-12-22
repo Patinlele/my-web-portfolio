@@ -2,7 +2,10 @@
 
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
+import { useSite } from "./SiteProvider";
+
 const STORAGE_KEY = "***";
+
 function subscribe(callback: () => void) {
   window.addEventListener("storage", callback);
   window.addEventListener("consent-change", callback);
@@ -16,62 +19,53 @@ function getSnapshot() {
   try {
     return !window.localStorage.getItem(STORAGE_KEY);
   } catch {
-    return false; // localStorage diblokir — jangan tampilkan banner
+    return false;
   }
 }
 
 function getServerSnapshot() {
-  return false; // di server belum tahu pilihan pengunjung
+  return false;
 }
 
 export default function CookieConsent() {
-  const visible = useSyncExternalStore(
-    subscribe,
-    getSnapshot,
-    getServerSnapshot
-  );
+  const { t } = useSite();
+  const visible = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   function decide(choice: "accepted" | "declined") {
     try {
       localStorage.setItem(STORAGE_KEY, `${choice}:${Date.now()}`);
-      // Paksa React membaca ulang snapshot localStorage
       window.dispatchEvent(new Event("consent-change"));
     } catch {
-      // abaikan
+      // ignore
     }
   }
 
   if (!visible) return null;
 
   return (
-    <div
-      role="dialog"
-      aria-label="Persetujuan cookie"
-      className="fixed inset-x-0 bottom-0 z-50 px-4 pb-4"
-    >
-      <div className="glass mx-auto flex max-w-3xl flex-col gap-3 rounded-[24px] p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-5">
-        <p className="text-[11px] leading-5 text-ink sm:text-[13px] sm:leading-relaxed">
-          Situs ini hanya menyimpan pilihan cookie kamu di browser ini —
-          tidak ada pelacak atau cookie pihak ketiga. Selengkapnya di{" "}
-          <Link href="/privasi" className="text-accent underline underline-offset-4">
-            Kebijakan Privasi
+    <div role="dialog" aria-label="Cookie consent" className="fixed inset-x-0 bottom-0 z-50 px-4 pb-4">
+      <div className="mx-auto flex max-w-3xl flex-col gap-3 rounded-[16px] border border-line bg-bg/95 p-4 text-fg shadow-xl backdrop-blur-md sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-5">
+        <p className="text-[12px] leading-5 text-muted sm:text-[13px] sm:leading-relaxed">
+          {t.cookie.text}{" "}
+          <Link href="/privasi" className="text-fg underline underline-offset-4">
+            {t.cookie.more}
           </Link>
           .
         </p>
-        <div className="flex shrink-0 items-center justify-end gap-3 sm:gap-4">
+        <div className="flex shrink-0 items-center justify-end gap-3">
           <button
             type="button"
             onClick={() => decide("declined")}
-            className="flex min-h-11 items-center rounded-full border border-ink/10 px-5 text-[13px] font-semibold text-muted hover:text-ink"
+            className="flex h-10 cursor-pointer items-center rounded-full border border-line px-4 text-xs font-medium text-muted transition-colors hover:text-fg"
           >
-            Tolak
+            {t.cookie.decline}
           </button>
           <button
             type="button"
             onClick={() => decide("accepted")}
-            className="min-h-11 rounded-full bg-ink px-5 py-2 text-[13px] font-bold text-paper transition-colors hover:bg-accent"
+            className="h-10 cursor-pointer rounded-full bg-solid-bg px-5 text-xs font-medium text-solid-fg transition-opacity hover:opacity-85"
           >
-            Terima
+            {t.cookie.accept}
           </button>
         </div>
       </div>

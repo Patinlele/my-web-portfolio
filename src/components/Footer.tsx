@@ -1,28 +1,42 @@
+"use client";
+
 import Link from "next/link";
 import { profile } from "@/data/portfolio";
-import { socialIconMap } from "./icons";
+import { useSite } from "./SiteProvider";
 
 export default function Footer() {
+  const { t } = useSite();
+
   return (
-    <footer className="border-t border-ink/10 bg-surface/70 py-10 text-ink backdrop-blur-2xl">
-      <div className="section-shell">
-        <div className="flex flex-col gap-6 border-b border-ink/10 pb-7 md:flex-row md:items-center md:justify-between">
-          <p className="text-2xl font-semibold tracking-[-0.04em]">Let&apos;s make something meaningful.</p>
-          <div className="flex items-center gap-5">
-            {Object.entries(socialIconMap).map(([key, { label, url, Icon }]) => url && (
-              <a key={key} href={url} target="_blank" rel="noopener noreferrer" aria-label={label} title={label} className="text-muted transition-colors hover:text-accent">
-                <Icon className="size-4" />
-              </a>
-            ))}
-          </div>
+    <footer className="border-t border-line py-12 text-sm">
+      <div className="site-container flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
+          <Link href="/" className="text-base font-bold tracking-[-0.02em] text-fg">
+            Made by Faathin
+          </Link>
+          <nav aria-label="Footer navigation" className="flex flex-wrap gap-x-6 gap-y-2 text-muted">
+            <Link href="/#karya" className="transition-colors hover:text-fg">{t.nav.work}</Link>
+            <Link href="/#pengalaman" className="transition-colors hover:text-fg">{t.nav.experience}</Link>
+            <Link href="/#playground" className="transition-colors hover:text-fg">{t.nav.playground}</Link>
+            <Link href="/about" className="transition-colors hover:text-fg">{t.nav.about}</Link>
+            <Link href="/privasi" className="transition-colors hover:text-fg">{t.nav.privacy}</Link>
+            <Link href="/syarat" className="transition-colors hover:text-fg">{t.nav.terms}</Link>
+          </nav>
         </div>
-        <div className="mt-6 flex flex-col gap-3 text-xs font-medium text-muted sm:flex-row sm:items-center sm:justify-between">
-          <p>© 2026 {profile.name}</p>
-          <div className="flex flex-wrap gap-5">
-            <Link href="/privasi" className="transition-colors hover:text-accent">Privasi</Link>
-            <Link href="/syarat" className="transition-colors hover:text-accent">Syarat & ketentuan</Link>
-            <a href="#beranda" className="transition-colors hover:text-accent">Kembali ke atas ↑</a>
-          </div>
+
+        <div className="flex flex-wrap items-center gap-4 text-muted">
+          <a href={`mailto:${profile.email}`} className="transition-colors hover:text-fg">
+            {profile.email}
+          </a>
+          <a href={profile.socials.github} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-fg">
+            GitHub
+          </a>
+          <a href={profile.socials.linkedin} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-fg">
+            LinkedIn
+          </a>
+          <a href={profile.socials.instagram} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-fg">
+            Instagram
+          </a>
         </div>
       </div>
     </footer>

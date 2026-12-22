@@ -1,49 +1,157 @@
-import { about, profile } from "@/data/portfolio";
+"use client";
+
+import { useRef } from "react";
 import Reveal from "./Reveal";
+import { skillIconItems } from "./SkillIcons";
+import { useSite } from "./SiteProvider";
+import { MagneticLink } from "./MagneticPill";
+
+const programmingIcons = skillIconItems.filter((item) => item.group === "programming");
+const appIcons = skillIconItems.filter((item) => item.group === "apps");
 
 export default function About() {
-  return (
-    <section id="tentang" className="bg-paper py-24 md:py-36">
-      <div className="section-shell">
-        <Reveal className="grid gap-8 border-t border-ink/20 pt-6 md:grid-cols-[0.32fr_1fr]">
-          <div className="flex items-start justify-between md:block">
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted">01 / Tentang saya</p>
-            <p className="mt-5 hidden text-sm font-medium text-accent md:block">Technology, with a human touch.</p>
-          </div>
-          <div>
-            <h2 className="display-title max-w-4xl text-[clamp(2.8rem,5.8vw,5.5rem)]">
-              Kreatif di balik lensa.<br />
-              <span className="text-muted">Teliti di balik layar.</span>
-            </h2>
-            <div className="mt-10 grid gap-7 text-base leading-8 text-muted md:grid-cols-2 md:gap-12 md:text-[17px] md:leading-8">
-              {about.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
-            </div>
-            <div className="mt-10 flex flex-wrap gap-x-10 gap-y-3 border-b border-ink/15 pb-8 text-xs font-bold uppercase tracking-[0.1em]">
-              <span>{profile.location}</span>
-              <span>Informatika · UMN</span>
-              <span className="text-accent">Terbuka untuk kolaborasi</span>
-            </div>
-          </div>
-        </Reveal>
+  const { t } = useSite();
+  const carouselRef = useRef<HTMLDivElement>(null);
 
-        <div className="mt-20 grid gap-12 md:grid-cols-[0.32fr_1fr] md:gap-8">
-          <Reveal>
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted">Keahlian & perangkat</p>
-            <p className="mt-4 max-w-[14rem] text-lg font-medium leading-snug tracking-[-0.03em] text-muted">Perangkat berubah.<br />Rasa ingin tahu tetap.</p>
-          </Reveal>
-          <div className="space-y-8">
-            {about.skillGroups.map((group, index) => (
-              <Reveal key={group.category} delay={index * 140} className="glass grid gap-5 rounded-[28px] p-7 transition-transform duration-700 hover:-translate-y-1 sm:grid-cols-[8rem_1fr]">
-                <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-accent">{group.category}</h3>
-                <ul className="flex flex-wrap gap-x-6 gap-y-3">
-                  {group.items.map((skill) => (
-                    <li key={skill} className="rounded-full bg-surface/65 px-3 py-1.5 text-sm font-semibold text-ink/75 shadow-sm transition-all hover:bg-surface hover:text-accent">{skill}</li>
-                  ))}
-                </ul>
-              </Reveal>
-            ))}
-          </div>
+  return (
+    <section id="keahlian" className="pb-28 pt-20 md:pb-32 md:pt-24">
+      <div className="site-container">
+        <Reveal className="mb-14 flex flex-col items-start gap-6">
+          <p className="text-base font-medium text-label">{t.highlights.eyebrow}</p>
+          <h2 className="section-tagline text-fg">{t.highlights.tagline}</h2>
+          <MagneticLink href="/about" className="mt-2">
+            {t.highlights.cta}
+          </MagneticLink>
+        </Reveal>
+      </div>
+
+      {/* Exact johntorres.co edge-fading bleed carousel of 20px bordered cards */}
+      <div className="relative">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 z-10 w-[clamp(2.5rem,8vw,6rem)]"
+          style={{ background: "linear-gradient(to right, var(--background), transparent)" }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 z-10 w-[clamp(2.5rem,8vw,6rem)]"
+          style={{ background: "linear-gradient(to left, var(--background), transparent)" }}
+        />
+
+        <div
+          ref={carouselRef}
+          className="no-scrollbar flex gap-5 overflow-x-auto pb-2 pt-2"
+          style={{
+            paddingInline: "max(var(--container-padding), calc((100vw - 1280px) / 2 + var(--container-padding)))",
+          }}
+        >
+          {/* Card 1: Programming Stack Icons */}
+          <article className="flex w-[min(25rem,84vw)] shrink-0 flex-col justify-between rounded-[20px] border border-line p-6">
+            <div>
+              <p className="text-[0.833rem] font-medium text-label">{t.highlights.card1Label}</p>
+              <ul className="mt-5 grid grid-cols-4 gap-y-5 gap-x-3">
+                {programmingIcons.map((skill) => (
+                  <li key={skill.id} className="flex justify-center">
+                    <div
+                      tabIndex={0}
+                      aria-label={skill.name}
+                      title={skill.name}
+                      className="group relative flex size-10 cursor-pointer items-center justify-center transition-transform duration-300 hover:-translate-y-1 focus-visible:-translate-y-1"
+                    >
+                      <span className="flex items-center justify-center transition-transform duration-300 group-hover:scale-115">
+                        {skill.render()}
+                      </span>
+                      <span
+                        role="tooltip"
+                        className="pointer-events-none absolute -top-8 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-solid-bg px-2.5 py-0.5 text-[11px] font-medium text-solid-fg opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100"
+                      >
+                        {skill.name}
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <p className="mt-6 border-t border-line pt-4 text-[0.833rem] text-muted">
+              {t.highlights.card1Footer}
+            </p>
+          </article>
+
+          {/* Card 2: Creative Applications Icons */}
+          <article className="flex w-[min(22.5rem,84vw)] shrink-0 flex-col justify-between rounded-[20px] border border-line p-6">
+            <div>
+              <p className="text-[0.833rem] font-medium text-label">{t.highlights.card2Label}</p>
+              <ul className="mt-6 grid grid-cols-2 gap-y-8 gap-x-4">
+                {appIcons.map((skill) => (
+                  <li key={skill.id} className="flex justify-center">
+                    <div
+                      tabIndex={0}
+                      aria-label={skill.name}
+                      title={skill.name}
+                      className="group relative flex size-14 cursor-pointer items-center justify-center transition-transform duration-300 hover:-translate-y-1 focus-visible:-translate-y-1"
+                    >
+                      <span className="flex scale-125 items-center justify-center transition-transform duration-300 group-hover:scale-[1.4]">
+                        {skill.render()}
+                      </span>
+                      <span
+                        role="tooltip"
+                        className="pointer-events-none absolute -top-8 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-solid-bg px-2.5 py-0.5 text-[11px] font-medium text-solid-fg opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100"
+                      >
+                        {skill.name}
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <p className="mt-6 border-t border-line pt-4 text-[0.833rem] text-muted">
+              {t.highlights.card2Footer}
+            </p>
+          </article>
+
+          {/* Card 3: Approach */}
+          <article className="flex w-[min(22.5rem,84vw)] shrink-0 flex-col justify-between rounded-[20px] border border-line p-6">
+            <div>
+              <p className="text-[0.833rem] font-medium text-label">{t.highlights.card3Label}</p>
+              <p className="mt-4 text-[0.913rem] leading-[1.6] text-muted">{t.highlights.card3Quote}</p>
+            </div>
+            <div className="mt-7 border-t border-line pt-5">
+              <p className="text-[0.913rem] font-medium text-fg">{t.highlights.card3Title}</p>
+              <p className="mt-0.5 text-[0.833rem] text-muted">{t.highlights.card3Sub}</p>
+            </div>
+          </article>
+
+          {/* Card 4: Availability */}
+          <article className="flex w-[min(22.5rem,84vw)] shrink-0 flex-col justify-between rounded-[20px] border border-line p-6">
+            <div>
+              <p className="text-[0.833rem] font-medium text-label">{t.highlights.card4Label}</p>
+              <p className="mt-4 text-[0.913rem] leading-[1.6] text-muted">{t.highlights.card4Quote}</p>
+            </div>
+            <div className="mt-7 border-t border-line pt-5">
+              <p className="text-[0.913rem] font-medium text-fg">{t.highlights.card4Title}</p>
+              <p className="mt-0.5 text-[0.833rem] text-muted">{t.highlights.card4Sub}</p>
+            </div>
+          </article>
         </div>
+      </div>
+
+      <div className="site-container mt-6 flex items-center justify-end gap-2.5">
+        <button
+          type="button"
+          onClick={() => carouselRef.current?.scrollBy({ left: -380, behavior: "smooth" })}
+          aria-label={t.gallery.prev}
+          className="shelf-btn"
+        >
+          ←
+        </button>
+        <button
+          type="button"
+          onClick={() => carouselRef.current?.scrollBy({ left: 380, behavior: "smooth" })}
+          aria-label={t.gallery.next}
+          className="shelf-btn"
+        >
+          →
+        </button>
       </div>
     </section>
   );

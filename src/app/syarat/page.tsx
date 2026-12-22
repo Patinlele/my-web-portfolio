@@ -47,7 +47,7 @@ export default function TermsPage() {
       <LegalSection title="Kontak">
         <p>
           Pertanyaan tentang ketentuan ini bisa dikirim ke{" "}
-          <a href={`mailto:${profile.email}`} className="text-[#0066cc] hover:underline">
+          <a href={`mailto:${profile.email}`}>
             {profile.email}
           </a>
           .

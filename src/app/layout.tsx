@@ -1,12 +1,18 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
-import { ThemeProvider } from "next-themes";
+import { Geist } from "next/font/google";
 import { profile } from "@/data/portfolio";
+import { SiteProvider } from "@/components/SiteProvider";
+import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
+import Contact from "@/components/Contact";
+import CookieConsent from "@/components/CookieConsent";
+import SnowScene from "@/components/SnowScene";
 import "./globals.css";
 
-const body = Inter({
-  variable: "--font-body",
+const geist = Geist({
+  variable: "--font-grotesk",
   subsets: ["latin"],
+  weight: ["300", "400", "500", "600", "700"],
   display: "swap",
 });
 
@@ -15,7 +21,7 @@ export const metadata: Metadata = {
     process.env.NEXT_PUBLIC_SITE_URL ??
       "https://my-portfolio-ashy-nine-31.vercel.app"
   ),
-  title: `${profile.name} — ${profile.role}`,
+  title: `Made by Faathin — ${profile.role}`,
   description: profile.tagline,
   keywords: [
     "portfolio",
@@ -35,24 +41,22 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f5f5f7" },
-    { media: "(prefers-color-scheme: dark)", color: "#000000" },
-  ],
+  themeColor: "#f5f5f2",
   colorScheme: "light dark",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="id"
-      className={`${body.variable} antialiased`}
-      suppressHydrationWarning
-    >
+    <html lang="en" className={`${geist.variable} antialiased`}>
       <body className="flex min-h-screen flex-col">
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange={false}>
-          {children}
-        </ThemeProvider>
+        <SiteProvider>
+          <Navbar />
+          <div className="flex-1">{children}</div>
+          <Footer />
+          <Contact />
+          <SnowScene />
+          <CookieConsent />
+        </SiteProvider>
       </body>
     </html>
   );
