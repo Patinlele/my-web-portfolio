@@ -15,7 +15,7 @@ import Reveal from "./Reveal";
 import FrostOverlay from "./FrostOverlay";
 import { useSite } from "./SiteProvider";
 import { MagneticButton, MagneticLink } from "./MagneticPill";
-import { playClose, playExpand, playThrow } from "@/lib/sfx";
+import { playClose, playExpand, playScrollTick, playThrow } from "@/lib/sfx";
 
 const tileGradients: Record<string, [string, string]> = {
   amber: ["#2b1e10", "#5e3f1c"],
@@ -368,6 +368,8 @@ export default function Playground() {
     let width = 0;
     let height = 0;
     let rafId = 0;
+    let lastCellX = 0;
+    let lastCellY = 0;
 
     function drawFrame() {
       const st = stateRef.current;
@@ -460,6 +462,17 @@ export default function Playground() {
 
       if (!st.dirty) return;
       st.dirty = false;
+
+      // Apple scroll-wheel detent tick whenever dragging/coasting crosses a tile grid boundary
+      const cellX = Math.floor(st.x / STEP_X);
+      const cellY = Math.floor(st.y / STEP_Y);
+      if (cellX !== lastCellX || cellY !== lastCellY) {
+        lastCellX = cellX;
+        lastCellY = cellY;
+        const speed = Math.hypot(st.vx, st.vy);
+        if (speed > 1.5) playScrollTick(speed);
+      }
+
       drawFrame();
     }
 

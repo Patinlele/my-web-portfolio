@@ -14,7 +14,7 @@ import { gallery, projects } from "@/data/portfolio";
 import { useSite } from "./SiteProvider";
 import FrostOverlay from "./FrostOverlay";
 import { MagneticButton, MagneticLink } from "./MagneticPill";
-import { playClose, playExpand, playThrow } from "@/lib/sfx";
+import { playClose, playExpand, playScrollTick, playThrow, playWoosh } from "@/lib/sfx";
 
 const baseMeta = [
   ...projects.map((p) => ({
@@ -41,7 +41,8 @@ const cardPalettes: Record<string, string> = {
 };
 
 type ExpandState = {
-  index: number;
+  workIndex: number;
+  renderIndex: number;
   phase: "opening" | "open" | "closing";
   style: CSSProperties;
 };
@@ -54,6 +55,7 @@ export default function Gallery() {
   const shelfRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const loopWidthRef = useRef(0);
   const dragRef = useRef({ startX: 0, startScroll: 0, lastX: 0, lastTime: 0, velocity: 0, moved: false });
   const frameRef = useRef(0);
   const timerRef = useRef(0);
@@ -67,7 +69,17 @@ export default function Gallery() {
     [t.gallery.items]
   );
 
-  const selected = expanded !== null ? works[expanded.index] ?? null : null;
+  // Triple-copy array for seamless infinite loop in both directions
+  const loopedWorks = useMemo(
+    () => [
+      ...works.map((w, i) => ({ work: w, workIndex: i, copy: 0 })),
+      ...works.map((w, i) => ({ work: w, workIndex: i, copy: 1 })),
+      ...works.map((w, i) => ({ work: w, workIndex: i, copy: 2 })),
+    ],
+    [works]
+  );
+
+  const selected = expanded !== null ? works[expanded.workIndex] ?? null : null;
 
   useEffect(() => {
     return () => {
@@ -76,20 +88,87 @@ export default function Gallery() {
     };
   }, []);
 
+  // Measure one cycle width & center the first card of the middle copy on mount
+  useEffect(() => {
+    const shelf = shelfRef.current;
+    if (!shelf) return;
+
+    function syncLoopMetrics(recenter: boolean) {
+      if (!shelf) return;
+      const firstOfCopy0 = cardRefs.current[0];
+      const firstOfCopy1 = cardRefs.current[works.length];
+      if (!firstOfCopy0 || !firstOfCopy1) return;
+
+      const cycleWidth = firstOfCopy1.offsetLeft - firstOfCopy0.offsetLeft;
+      if (cycleWidth <= 0) return;
+      loopWidthRef.current = cycleWidth;
+
+      if (recenter) {
+        // Center the middle copy's first card symmetrically in the viewport
+        const cardW = firstOfCopy1.offsetWidth;
+        const targetLeft = firstOfCopy1.offsetLeft - (shelf.clientWidth - cardW) / 2;
+        shelf.scrollLeft = Math.max(0, targetLeft);
+      }
+    }
+
+    syncLoopMetrics(true);
+    const onResize = () => syncLoopMetrics(false);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [works.length]);
+
+  // Seamless infinite wrap + unified single-track velocity bending
   useEffect(() => {
     const shelf = shelfRef.current;
     const track = trackRef.current;
-    if (!shelf || !track || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!shelf || !track) return;
 
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let rafId = 0;
     let lastScroll = shelf.scrollLeft;
+    let lastNotch = Math.floor(shelf.scrollLeft / 460);
     let smoothVel = 0;
+
+    function wrapInfinite() {
+      if (!shelf) return false;
+      const cycle = loopWidthRef.current;
+      if (cycle <= 0) return false;
+      if (shelf.scrollLeft < cycle * 0.45) {
+        shelf.scrollLeft += cycle;
+        dragRef.current.startScroll += cycle;
+        lastScroll += cycle;
+        lastNotch = Math.floor(shelf.scrollLeft / 460);
+        return true;
+      }
+      if (shelf.scrollLeft > cycle * 1.55) {
+        shelf.scrollLeft -= cycle;
+        dragRef.current.startScroll -= cycle;
+        lastScroll -= cycle;
+        lastNotch = Math.floor(shelf.scrollLeft / 460);
+        return true;
+      }
+      return false;
+    }
 
     function tick() {
       if (!shelf || !track) return;
+      wrapInfinite();
+
       const currentScroll = shelf.scrollLeft;
       const rawVel = currentScroll - lastScroll;
       lastScroll = currentScroll;
+
+      // Apple picker wheel detent tick as each card slides past
+      const notch = Math.floor(currentScroll / 460);
+      if (notch !== lastNotch) {
+        lastNotch = notch;
+        playScrollTick(Math.abs(rawVel));
+      }
+
+      if (reducedMotion) {
+        rafId = 0;
+        return;
+      }
 
       smoothVel += (rawVel - smoothVel) * 0.24;
       const clamped = Math.max(-40, Math.min(40, smoothVel));
@@ -107,6 +186,7 @@ export default function Gallery() {
     }
 
     function onScroll() {
+      wrapInfinite();
       if (!rafId) rafId = requestAnimationFrame(tick);
     }
 
@@ -131,8 +211,8 @@ export default function Gallery() {
     };
   }
 
-  function openCard(index: number) {
-    const card = cardRefs.current[index];
+  function openCard(renderIndex: number, workIndex: number) {
+    const card = cardRefs.current[renderIndex];
     if (!card) return;
     window.clearTimeout(timerRef.current);
 
@@ -141,7 +221,8 @@ export default function Gallery() {
     setScrollLocked(true);
 
     setExpanded({
-      index,
+      workIndex,
+      renderIndex,
       phase: "opening",
       style: {
         position: "fixed",
@@ -177,7 +258,7 @@ export default function Gallery() {
   const closeCard = useCallback(() => {
     setExpanded((prev) => {
       if (!prev || prev.phase === "closing") return prev;
-      const card = cardRefs.current[prev.index];
+      const card = cardRefs.current[prev.renderIndex];
       if (!card) {
         setScrollLocked(false);
         return null;
@@ -212,9 +293,9 @@ export default function Gallery() {
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") closeCard();
       else if (e.key === "ArrowRight") {
-        setExpanded((p) => (p ? { ...p, index: (p.index + 1) % works.length } : null));
+        setExpanded((p) => (p ? { ...p, workIndex: (p.workIndex + 1) % works.length } : null));
       } else if (e.key === "ArrowLeft") {
-        setExpanded((p) => (p ? { ...p, index: (p.index - 1 + works.length) % works.length } : null));
+        setExpanded((p) => (p ? { ...p, workIndex: (p.workIndex - 1 + works.length) % works.length } : null));
       }
     }
     window.addEventListener("keydown", onKey);
@@ -281,27 +362,23 @@ export default function Gallery() {
         onPointerCancel={onPointerUp}
         className={`no-scrollbar overflow-x-auto pb-6 pt-4 ${dragging ? "cursor-grabbing select-none" : "cursor-grab"}`}
       >
-        <div
-          ref={trackRef}
-          className="flex w-max gap-5 will-change-transform"
-          style={{
-            paddingInline: "max(var(--container-padding), calc((100vw - min(900px, 86vw)) / 2))",
-          }}
-        >
-          {works.map((item, idx) => (
+        <div ref={trackRef} className="flex w-max gap-5 px-5 will-change-transform">
+          {loopedWorks.map(({ work: item, workIndex, copy }, renderIdx) => (
             <button
-              key={`${idx}-${item.title}`}
+              key={`${copy}-${workIndex}-${item.title}`}
               ref={(el) => {
-                cardRefs.current[idx] = el;
+                cardRefs.current[renderIdx] = el;
               }}
               type="button"
               data-frosted={frosted}
               onClick={() => {
                 if (dragRef.current.moved) return;
-                openCard(idx);
+                openCard(renderIdx, workIndex);
               }}
               className={`case-card group relative aspect-[3/4] w-[min(900px,86vw)] shrink-0 cursor-pointer overflow-hidden rounded-[16px] bg-surface text-left sm:aspect-[3/2] ${
-                expanded && expanded.index === idx && expanded.phase !== "closing" ? "opacity-0" : "opacity-100"
+                expanded && expanded.renderIndex === renderIdx && expanded.phase !== "closing"
+                  ? "opacity-0"
+                  : "opacity-100"
               }`}
             >
               <div className="case-card__media absolute inset-0">
@@ -345,7 +422,11 @@ export default function Gallery() {
       <div className="site-container mt-4 flex items-center justify-end gap-2.5">
         <button
           type="button"
-          onClick={() => shelfRef.current?.scrollBy({ left: -680, behavior: "smooth" })}
+          data-no-sfx
+          onClick={() => {
+            playWoosh(20);
+            shelfRef.current?.scrollBy({ left: -680, behavior: "smooth" });
+          }}
           aria-label={t.gallery.prev}
           className="shelf-btn"
         >
@@ -353,7 +434,11 @@ export default function Gallery() {
         </button>
         <button
           type="button"
-          onClick={() => shelfRef.current?.scrollBy({ left: 680, behavior: "smooth" })}
+          data-no-sfx
+          onClick={() => {
+            playWoosh(20);
+            shelfRef.current?.scrollBy({ left: 680, behavior: "smooth" });
+          }}
           aria-label={t.gallery.next}
           className="shelf-btn"
         >
@@ -456,7 +541,7 @@ export default function Gallery() {
                   <button
                     type="button"
                     onClick={() =>
-                      setExpanded((p) => (p ? { ...p, index: (p.index - 1 + works.length) % works.length } : null))
+                      setExpanded((p) => (p ? { ...p, workIndex: (p.workIndex - 1 + works.length) % works.length } : null))
                     }
                     aria-label={t.gallery.prev}
                     className="shelf-btn"
@@ -466,7 +551,7 @@ export default function Gallery() {
                   <button
                     type="button"
                     onClick={() =>
-                      setExpanded((p) => (p ? { ...p, index: (p.index + 1) % works.length } : null))
+                      setExpanded((p) => (p ? { ...p, workIndex: (p.workIndex + 1) % works.length } : null))
                     }
                     aria-label={t.gallery.next}
                     className="shelf-btn"

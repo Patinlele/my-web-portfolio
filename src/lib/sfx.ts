@@ -1,10 +1,12 @@
 // Apple Taptic Engine / macOS / iOS / VisionOS inspired acoustic haptics
-// Built from ultra-short damped physical impulses + filtered micro-transients (no synth beeps)
+// Built from ultra-short damped physical impulses + filtered micro-transients & velvety air wooshes
 
 let ctx: AudioContext | null = null;
 let noiseBuffer: AudioBuffer | null = null;
 let enabled = true;
 let lastHoverAt = 0;
+let lastTickAt = 0;
+let lastWooshAt = 0;
 
 export function setSfxEnabled(next: boolean) {
   enabled = next;
@@ -33,11 +35,16 @@ function getNoiseBuffer(audio: AudioContext): AudioBuffer {
   if (noiseBuffer && noiseBuffer.sampleRate === audio.sampleRate) {
     return noiseBuffer;
   }
-  const length = Math.floor(audio.sampleRate * 0.08);
+  // 260ms buffer so both crisp 6ms clicks and silky 180ms air wooshes use zero GC allocations
+  const length = Math.floor(audio.sampleRate * 0.26);
   const buffer = audio.createBuffer(1, length, audio.sampleRate);
   const data = buffer.getChannelData(0);
+  // Subtle pink-leaning smoothing for velvety Apple-style air transients
+  let b0 = 0;
   for (let i = 0; i < length; i++) {
-    data[i] = Math.random() * 2 - 1;
+    const white = Math.random() * 2 - 1;
+    b0 = 0.55 * b0 + white * 0.45;
+    data[i] = b0 * 1.45;
   }
   noiseBuffer = buffer;
   return buffer;
@@ -132,6 +139,62 @@ export function playClick() {
   transient(audio, 2500, 2.4, 0.007, 0.036);
 }
 
+/** iOS Picker Wheel / Digital Crown scroll detent tick as items glide past */
+export function playScrollTick(speed = 10) {
+  const now = performance.now();
+  if (now - lastTickAt < 46) return;
+  lastTickAt = now;
+  const audio = getContext();
+  if (!audio) return;
+
+  const norm = Math.min(1, Math.max(0, speed / 35));
+  const clickFreq = 2200 + norm * 1400;
+  const bodyFreq = 180 + norm * 90;
+
+  vibrate(3);
+  transient(audio, clickFreq, 3.6, 0.0065, 0.026 + norm * 0.014);
+  thump(audio, bodyFreq, 82, 0.012, 0.038 + norm * 0.018);
+}
+
+/** Silky Apple VisionOS / macOS spatial swipe woosh */
+export function playWoosh(speed = 18) {
+  const now = performance.now();
+  if (now - lastWooshAt < 130) return;
+  lastWooshAt = now;
+  const audio = getContext();
+  if (!audio) return;
+
+  const intensity = Math.min(1, Math.max(0.3, speed / 36));
+  const dur = 0.145 + intensity * 0.055;
+  const t0 = audio.currentTime;
+
+  const src = audio.createBufferSource();
+  src.buffer = getNoiseBuffer(audio);
+
+  const filter = audio.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.Q.setValueAtTime(1.15, t0);
+  // Velvety rising-then-falling air sweep
+  filter.frequency.setValueAtTime(340 + intensity * 140, t0);
+  filter.frequency.exponentialRampToValueAtTime(980 + intensity * 620, t0 + dur * 0.36);
+  filter.frequency.exponentialRampToValueAtTime(280, t0 + dur);
+
+  const gain = audio.createGain();
+  const peak = 0.042 + intensity * 0.036;
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.linearRampToValueAtTime(peak, t0 + dur * 0.28);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(audio.destination);
+  src.start(t0);
+  src.stop(t0 + dur + 0.01);
+
+  // Subtle grounded low air pressure warmth
+  thump(audio, 130 + intensity * 45, 58, 0.045, 0.026 * intensity);
+}
+
 /** iOS Switch / AirPods tactile two-stage pop */
 export function playToggle(on: boolean) {
   const audio = getContext();
@@ -139,13 +202,11 @@ export function playToggle(on: boolean) {
   vibrate(on ? [5, 16, 7] : 6);
 
   if (on) {
-    // Crisp soft click + upward wooden-glass pop
     transient(audio, 2800, 2.5, 0.006, 0.032, 0);
     thump(audio, 210, 120, 0.014, 0.06, 0);
     thump(audio, 340, 480, 0.022, 0.055, 0.014);
     transient(audio, 3600, 3.0, 0.006, 0.024, 0.014);
   } else {
-    // Grounded downward mechanical release
     transient(audio, 2200, 2.2, 0.006, 0.028, 0);
     thump(audio, 310, 140, 0.02, 0.065, 0);
     thump(audio, 165, 72, 0.018, 0.055, 0.012);
@@ -158,7 +219,6 @@ export function playExpand() {
   if (!audio) return;
   vibrate(8);
 
-  // Initial tactile thump + gentle silk-air lift + faint glass overtone
   thump(audio, 165, 82, 0.022, 0.075, 0);
   transient(audio, 1600, 1.1, 0.042, 0.026, 0.004);
   thump(audio, 520, 680, 0.075, 0.018, 0.01);
@@ -174,14 +234,9 @@ export function playClose() {
   thump(audio, 185, 68, 0.028, 0.085, 0);
 }
 
-/** Subtle kinetic friction brush on momentum throw */
+/** Kinetic momentum throw combines airy spatial woosh */
 export function playThrow(speed: number) {
-  const audio = getContext();
-  if (!audio) return;
-  const intensity = Math.min(1, Math.max(0.18, speed / 38));
-
-  transient(audio, 900 + intensity * 700, 0.9, 0.045, 0.024 * intensity, 0);
-  thump(audio, 140 + intensity * 60, 70, 0.02, 0.032 * intensity, 0);
+  playWoosh(speed);
 }
 
 /** Apple Pay / AirDrop soft glassy confirmation double-chime */
@@ -190,10 +245,8 @@ export function playSuccess() {
   if (!audio) return;
   vibrate([6, 40, 10]);
 
-  // Subtle initial tap
   thump(audio, 180, 90, 0.016, 0.05, 0);
 
-  // Soft pure glass harmonic interval (C6 -> G6)
   const notes = [
     { freq: 1046.5, delay: 0.01, dur: 0.22, gain: 0.024 },
     { freq: 1567.98, delay: 0.085, dur: 0.28, gain: 0.026 },

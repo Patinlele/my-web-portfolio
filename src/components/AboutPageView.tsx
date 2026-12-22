@@ -7,6 +7,7 @@ import { useSite } from "./SiteProvider";
 import Reveal from "./Reveal";
 import FrostOverlay from "./FrostOverlay";
 import { skillIconItems } from "./SkillIcons";
+import { playScrollTick, playThrow } from "@/lib/sfx";
 
 const slideSpecs = [
   { ratio: 0.75, photo: true, gradient: "" },
@@ -17,14 +18,77 @@ const slideSpecs = [
   { ratio: 0.75, photo: false, gradient: "linear-gradient(145deg, #0e291f 0%, #1b543f 55%, #081712 100%)" },
 ];
 
+const COPIES = [0, 1, 2];
+
 export default function AboutPageView() {
   const { t, frosted } = useSite();
   const galleryRef = useRef<HTMLDivElement>(null);
+  const copyRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const cycleWidthRef = useRef(0);
   const dragRef = useRef({ startX: 0, startScroll: 0, lastX: 0, lastTime: 0, velocity: 0 });
   const frameRef = useRef(0);
   const [dragging, setDragging] = useState(false);
 
   useEffect(() => () => cancelAnimationFrame(frameRef.current), []);
+
+  // Measure one cycle width & enable seamless infinite looping in both directions
+  useEffect(() => {
+    const el = galleryRef.current;
+    if (!el) return;
+
+    function syncLoop(recenter: boolean) {
+      if (!el) return;
+      const c0 = copyRefs.current[0];
+      const c1 = copyRefs.current[1];
+      if (!c0 || !c1) return;
+      const cycle = c1.offsetLeft - c0.offsetLeft;
+      if (cycle <= 0) return;
+      cycleWidthRef.current = cycle;
+      if (recenter) {
+        const inset = Math.max(24, (window.innerWidth - 1280) / 2 + 40);
+        el.scrollLeft = Math.max(0, c1.offsetLeft - inset);
+      }
+    }
+
+    let lastNotch = Math.floor(el.scrollLeft / 380);
+    let lastPos = el.scrollLeft;
+
+    function onScroll() {
+      if (!el) return;
+      const cycle = cycleWidthRef.current;
+      if (cycle <= 0) return;
+      if (el.scrollLeft < cycle * 0.45) {
+        el.scrollLeft += cycle;
+        dragRef.current.startScroll += cycle;
+        lastPos = el.scrollLeft;
+        lastNotch = Math.floor(el.scrollLeft / 380);
+        return;
+      } else if (el.scrollLeft > cycle * 1.55) {
+        el.scrollLeft -= cycle;
+        dragRef.current.startScroll -= cycle;
+        lastPos = el.scrollLeft;
+        lastNotch = Math.floor(el.scrollLeft / 380);
+        return;
+      }
+
+      const speed = Math.abs(el.scrollLeft - lastPos);
+      lastPos = el.scrollLeft;
+      const notch = Math.floor(el.scrollLeft / 380);
+      if (notch !== lastNotch) {
+        lastNotch = notch;
+        playScrollTick(speed);
+      }
+    }
+
+    syncLoop(true);
+    const onResize = () => syncLoop(false);
+    el.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize);
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
+    };
+  }, []);
 
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (event.pointerType === "mouse" && event.button !== 0) return;
@@ -64,6 +128,7 @@ export default function AboutPageView() {
     el.releasePointerCapture(event.pointerId);
     setDragging(false);
     let vel = -dragRef.current.velocity * 1.35;
+    if (Math.abs(vel) > 8) playThrow(Math.abs(vel));
     function glide() {
       if (!el || Math.abs(vel) < 0.25) return;
       el.scrollLeft += vel;
@@ -75,7 +140,7 @@ export default function AboutPageView() {
 
   return (
     <article className="pb-20">
-      {/* 1. Centered Editorial Page Header (exact johntorres.co/about) */}
+      {/* 1. Centered Editorial Page Header */}
       <header
         className="site-container flex flex-col items-center text-center"
         style={{
@@ -89,64 +154,69 @@ export default function AboutPageView() {
         </h1>
       </header>
 
-      {/* 2. Full-Bleed Horizontal Gallery (exact johntorres.co/about .about-gallery) */}
+      {/* 2. Full-Bleed Infinite Looping Horizontal Gallery */}
       <div
         ref={galleryRef}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
-        className={`no-scrollbar overflow-x-auto pb-2 ${dragging ? "cursor-grabbing select-none" : "cursor-grab"}`}
+        className={`no-scrollbar flex gap-4 overflow-x-auto pb-2 ${
+          dragging ? "cursor-grabbing select-none" : "cursor-grab"
+        }`}
       >
-        <div
-          className="flex w-max gap-4 pr-6 md:pr-10"
-          style={{
-            paddingLeft: "max(var(--container-padding), calc((100vw - 1280px) / 2 + var(--container-padding)))",
-          }}
-        >
-          {t.aboutPage.slides.map((slide, idx) => {
-            const spec = slideSpecs[idx % slideSpecs.length];
-            return (
-              <figure
-                key={`${slide.label}-${idx}`}
-                data-frosted={frosted}
-                className="relative shrink-0 overflow-hidden rounded-[16px] bg-surface"
-                style={{
-                  height: "clamp(14rem, min(58vh, 46vw), 34rem)",
-                  width: `calc(clamp(14rem, min(58vh, 46vw), 34rem) * ${spec.ratio})`,
-                }}
-              >
-                {spec.photo ? (
-                  <Image
-                    src={profile.photo}
-                    alt={profile.name}
-                    fill
-                    priority
-                    draggable={false}
-                    sizes="(max-width: 768px) 70vw, 420px"
-                    className="object-cover object-[48%_24%]"
-                  />
-                ) : (
-                  <div
-                    className="flex h-full w-full flex-col justify-between p-7 sm:p-10"
-                    style={{ background: spec.gradient }}
-                  >
-                    <span className="text-xs font-medium uppercase tracking-[0.07em] text-white/55">
-                      {slide.label}
-                    </span>
-                    <p className="max-w-md text-[clamp(1.25rem,2vw,1.9rem)] font-normal leading-snug tracking-[-0.02em] text-white/90">
-                      {slide.caption}
-                    </p>
-                  </div>
-                )}
-                <FrostOverlay />
-              </figure>
-            );
-          })}
-        </div>
+        {COPIES.map((copy) => (
+          <div
+            key={copy}
+            ref={(el) => {
+              copyRefs.current[copy] = el;
+            }}
+            className="flex shrink-0 gap-4"
+          >
+            {t.aboutPage.slides.map((slide, idx) => {
+              const spec = slideSpecs[idx % slideSpecs.length];
+              return (
+                <figure
+                  key={`${copy}-${slide.label}-${idx}`}
+                  data-frosted={frosted}
+                  className="relative shrink-0 overflow-hidden rounded-[16px] bg-surface"
+                  style={{
+                    height: "clamp(14rem, min(58vh, 46vw), 34rem)",
+                    width: `calc(clamp(14rem, min(58vh, 46vw), 34rem) * ${spec.ratio})`,
+                  }}
+                >
+                  {spec.photo ? (
+                    <Image
+                      src={profile.photo}
+                      alt={profile.name}
+                      fill
+                      priority={copy === 1}
+                      draggable={false}
+                      sizes="(max-width: 768px) 70vw, 420px"
+                      className="object-cover object-[48%_24%]"
+                    />
+                  ) : (
+                    <div
+                      className="flex h-full w-full flex-col justify-between p-7 sm:p-10"
+                      style={{ background: spec.gradient }}
+                    >
+                      <span className="text-xs font-medium uppercase tracking-[0.07em] text-white/55">
+                        {slide.label}
+                      </span>
+                      <p className="max-w-md text-[clamp(1.25rem,2vw,1.9rem)] font-normal leading-snug tracking-[-0.02em] text-white/90">
+                        {slide.caption}
+                      </p>
+                    </div>
+                  )}
+                  <FrostOverlay />
+                </figure>
+              );
+            })}
+          </div>
+        ))}
       </div>
 
-      {/* 3. Centered Single-Column Story (800px max-width, 720px measure — exact johntorres.co/about) */}
+      {/* 3. Centered Single-Column Story (800px max-width, 720px measure) */}
       <div
         className="mx-auto w-full max-w-[800px] px-6 md:px-10"
         style={{ marginTop: "clamp(3rem, 8vh, 5rem)" }}
@@ -163,12 +233,11 @@ export default function AboutPageView() {
           </div>
         </Reveal>
 
-        {/* Clean Icon-Only Programming & Apps Stack */}
         <Reveal className="mt-16 border-t border-line pt-10">
           <h2 className="text-[1.44rem] font-normal tracking-[-0.02em] text-fg">
             {t.aboutPage.toolsHeading}
           </h2>
-          <ul className="mt-7 grid grid-cols-5 gap-y-6 gap-x-4 sm:grid-cols-7 md:grid-cols-10">
+          <ul className="mt-7 grid grid-cols-5 gap-x-4 gap-y-6 sm:grid-cols-7 md:grid-cols-10">
             {skillIconItems.map((skill) => (
               <li key={skill.id} className="flex justify-center">
                 <div
@@ -192,7 +261,7 @@ export default function AboutPageView() {
           </ul>
         </Reveal>
 
-        {/* 4. Latest Roles — triggers Light -> Dark scroll theme exactly like johntorres.co/about */}
+        {/* 4. Latest Roles — triggers Light -> Dark scroll theme */}
         <section id="about-dark-zone" className="mt-20">
           <Reveal>
             <h2 className="mb-4 text-[1.44rem] font-normal tracking-[-0.02em] text-fg">
@@ -203,18 +272,14 @@ export default function AboutPageView() {
           <div>
             {t.experience.roles.map((role, idx) => (
               <Reveal key={`${role.role}-${role.period}`} delay={idx * 50}>
-                <div
-                  className={`border-t border-line pt-6 ${idx === 0 ? "mt-3" : "mt-6"}`}
-                >
+                <div className={`border-t border-line pt-6 ${idx === 0 ? "mt-3" : "mt-6"}`}>
                   <p className="text-[0.833rem] font-medium tracking-[0.07em] text-label">
                     {role.period}
                   </p>
                   <h3 className="mt-1.5 text-[1.2rem] font-normal leading-[1.2] tracking-[-0.01em] text-fg">
                     {role.role}
                   </h3>
-                  <p className="mt-2 text-base leading-[1.6] text-fg/85">
-                    {role.description}
-                  </p>
+                  <p className="mt-2 text-base leading-[1.6] text-fg/85">{role.description}</p>
                   <p className="mt-1.5 text-base text-label">
                     {role.organization} · {profile.location}
                   </p>
