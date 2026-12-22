@@ -380,11 +380,30 @@ export default function SpandukCloth() {
     }
 
     function onPointerDown(e: PointerEvent) {
-      if (e.button !== 0) return;
+      if (e.pointerType === "mouse" && e.button !== 0) return;
       const pt = getWorldPoint(e.clientX, e.clientY);
       if (!pt) return;
 
-      // Search ALL unpinned particles (both cloth AND flexible rope nodes!)
+      // On touch screens, never hijack pointer capture so vertical page scrolling stays 100% smooth!
+      // Instead, tapping the banner sends a satisfying physical ripple poke across the cloth.
+      if (e.pointerType === "touch") {
+        const pokeRadius = 2.0;
+        let hitCloth = false;
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          if (p.pinned) continue;
+          const dist = Math.hypot(p.x - pt.x, p.y - pt.y);
+          if (dist < pokeRadius) {
+            hitCloth = true;
+            const falloff = 1 - dist / pokeRadius;
+            p.z -= 0.32 * falloff;
+          }
+        }
+        if (hitCloth) playClick();
+        return;
+      }
+
+      // Desktop mouse/pen: grab & stretch cloth or any of the 4 flexible ropes
       let bestIdx = -1;
       let bestDist = 1.15;
       for (let i = 0; i < particles.length; i++) {
@@ -642,12 +661,12 @@ export default function SpandukCloth() {
     <div className="relative w-full overflow-visible">
       <div
         ref={mountRef}
-        className={`relative h-[clamp(24rem,calc(100svh-120px),52rem)] w-full touch-none select-none ${
+        className={`relative h-[clamp(16rem,62vw,34rem)] w-full touch-pan-y select-none md:h-[clamp(24rem,calc(100svh-120px),52rem)] ${
           grabbing ? "cursor-grabbing" : "cursor-pointer"
         }`}
         aria-label="Interactive 3D Pecel Lele cloth banner with flexible corner ropes"
       />
-      <p className="-mt-4 text-center text-xs text-muted">
+      <p className="mt-1 text-center text-xs text-muted md:-mt-4">
         {lang === "id"
           ? "Klik & tarik kain atau talinya"
           : "Click & pull the cloth or ropes"}
