@@ -12,6 +12,7 @@ import {
 import { usePathname } from "next/navigation";
 import Lenis from "lenis";
 import { dictionary, type Lang } from "@/data/i18n";
+import { DEFAULT_CMS_CONTENT, type CmsContent } from "@/lib/cmsTypes";
 import {
   playClick,
   playClose,
@@ -26,6 +27,7 @@ type SiteContextValue = {
   lang: Lang;
   setLang: (lang: Lang) => void;
   t: (typeof dictionary)[Lang];
+  cms: CmsContent;
   soundOn: boolean;
   toggleSound: () => void;
   frosted: boolean;
@@ -67,6 +69,7 @@ function getServerLangSnapshot(): Lang {
 export function SiteProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const lang = useSyncExternalStore(subscribeLang, getLangSnapshot, getServerLangSnapshot);
+  const [cms, setCms] = useState<CmsContent>(DEFAULT_CMS_CONTENT);
   const [soundOn, setSoundOn] = useState(true);
   const [frosted, setFrosted] = useState(false);
   const [menuOpen, setMenuOpenState] = useState(false);
@@ -77,6 +80,24 @@ export function SiteProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
+
+  // Fetch live Neon Postgres CMS content (falls back cleanly if DATABASE_URL isn't set yet)
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/cms/content", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: CmsContent | null) => {
+        if (!cancelled && data && Array.isArray(data.works)) {
+          setCms(data);
+        }
+      })
+      .catch(() => {
+        // stay on DEFAULT_CMS_CONTENT
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
 
   useEffect(() => {
     setSfxEnabled(soundOn);
@@ -290,6 +311,7 @@ export function SiteProvider({ children }: { children: ReactNode }) {
         lang,
         setLang,
         t: dictionary[lang],
+        cms,
         soundOn,
         toggleSound,
         frosted,

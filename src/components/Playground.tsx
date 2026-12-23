@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import {
   useCallback,
   useEffect,
@@ -10,7 +9,6 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { gallery } from "@/data/portfolio";
 import Reveal from "./Reveal";
 import FrostOverlay from "./FrostOverlay";
 import { useSite } from "./SiteProvider";
@@ -50,28 +48,47 @@ type TileItem = {
   linkUrl: string;
 };
 
-function buildTileSprites(items: TileItem[], tileW: number, tileH: number, dpr: number, fontFamily: string) {
-  return items.map((item) => {
-    const off = document.createElement("canvas");
-    off.width = Math.ceil(tileW * dpr);
-    off.height = Math.ceil(tileH * dpr);
-    const c = off.getContext("2d")!;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+function paintTileSprite(
+  off: HTMLCanvasElement,
+  item: TileItem,
+  tileW: number,
+  tileH: number,
+  dpr: number,
+  fontFamily: string,
+  img?: HTMLImageElement
+) {
+  const c = off.getContext("2d")!;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, tileW, tileH);
 
-    const r = 16;
-    c.beginPath();
-    c.moveTo(r, 0);
-    c.lineTo(tileW - r, 0);
-    c.quadraticCurveTo(tileW, 0, tileW, r);
-    c.lineTo(tileW, tileH - r);
-    c.quadraticCurveTo(tileW, tileH, tileW - r, tileH);
-    c.lineTo(r, tileH);
-    c.quadraticCurveTo(0, tileH, 0, tileH - r);
-    c.lineTo(0, r);
-    c.quadraticCurveTo(0, 0, r, 0);
-    c.closePath();
-    c.clip();
+  c.save();
+  const r = 16;
+  c.beginPath();
+  c.moveTo(r, 0);
+  c.lineTo(tileW - r, 0);
+  c.quadraticCurveTo(tileW, 0, tileW, r);
+  c.lineTo(tileW, tileH - r);
+  c.quadraticCurveTo(tileW, tileH, tileW - r, tileH);
+  c.lineTo(r, tileH);
+  c.quadraticCurveTo(0, tileH, 0, tileH - r);
+  c.lineTo(0, r);
+  c.quadraticCurveTo(0, 0, r, 0);
+  c.closePath();
+  c.clip();
 
+  if (img && img.naturalWidth > 0) {
+    // Aspect-cover drawImage for uploaded CMS photos
+    const scale = Math.max(tileW / img.naturalWidth, tileH / img.naturalHeight);
+    const dw = img.naturalWidth * scale;
+    const dh = img.naturalHeight * scale;
+    c.drawImage(img, (tileW - dw) / 2, (tileH - dh) / 2, dw, dh);
+
+    const scrim = c.createLinearGradient(0, tileH * 0.45, 0, tileH);
+    scrim.addColorStop(0, "rgba(0,0,0,0)");
+    scrim.addColorStop(1, "rgba(0,0,0,0.72)");
+    c.fillStyle = scrim;
+    c.fillRect(0, 0, tileW, tileH);
+  } else {
     const [c1, c2] = tileGradients[item.color] ?? ["#181818", "#2a2a2a"];
     const grad = c.createLinearGradient(0, 0, tileW, tileH);
     grad.addColorStop(0, c1);
@@ -84,29 +101,57 @@ function buildTileSprites(items: TileItem[], tileW: number, tileH: number, dpr: 
     sheen.addColorStop(1, "rgba(255,255,255,0)");
     c.fillStyle = sheen;
     c.fillRect(0, 0, tileW, tileH);
+  }
 
-    c.strokeStyle = "rgba(255,255,255,0.12)";
-    c.lineWidth = 1.5;
-    c.strokeRect(0.75, 0.75, tileW - 1.5, tileH - 1.5);
+  c.strokeStyle = "rgba(255,255,255,0.12)";
+  c.lineWidth = 1.5;
+  c.strokeRect(0.75, 0.75, tileW - 1.5, tileH - 1.5);
 
-    c.fillStyle = "rgba(245,245,242,0.52)";
-    c.font = `500 12px ${fontFamily}`;
-    c.fillText(item.category.toUpperCase(), 28, 38);
+  c.fillStyle = "rgba(245,245,242,0.68)";
+  c.font = `500 12px ${fontFamily}`;
+  c.fillText(item.category.toUpperCase(), 28, 38);
 
-    c.fillStyle = "rgba(245,245,242,0.96)";
-    c.font = `500 26px ${fontFamily}`;
-    c.fillText(item.title, 28, tileH - 52);
+  c.fillStyle = "rgba(245,245,242,0.96)";
+  c.font = `500 26px ${fontFamily}`;
+  c.fillText(item.title, 28, tileH - 52);
 
-    c.fillStyle = "rgba(245,245,242,0.65)";
-    c.font = `400 14px ${fontFamily}`;
-    c.fillText(item.caption, 28, tileH - 26);
+  c.fillStyle = "rgba(245,245,242,0.72)";
+  c.font = `400 14px ${fontFamily}`;
+  c.fillText(item.caption, 28, tileH - 26);
+
+  c.restore();
+}
+
+function buildTileSprites(
+  items: TileItem[],
+  tileW: number,
+  tileH: number,
+  dpr: number,
+  fontFamily: string,
+  onImageReady: () => void
+) {
+  return items.map((item) => {
+    const off = document.createElement("canvas");
+    off.width = Math.ceil(tileW * dpr);
+    off.height = Math.ceil(tileH * dpr);
+    paintTileSprite(off, item, tileW, tileH, dpr, fontFamily);
+
+    if (item.image) {
+      const img = new window.Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        paintTileSprite(off, item, tileW, tileH, dpr, fontFamily, img);
+        onImageReady();
+      };
+      img.src = item.image;
+    }
 
     return off;
   });
 }
 
 export default function Playground() {
-  const { t, setScrollLocked, setContactOpen } = useSite();
+  const { lang, t, cms, setScrollLocked, setContactOpen } = useSite();
   const [phase, setPhase] = useState<MorphPhase>("idle");
   const [morphStyle, setMorphStyle] = useState<CSSProperties | undefined>(undefined);
   const [dragging, setDragging] = useState(false);
@@ -120,13 +165,15 @@ export default function Playground() {
 
   const tiles: TileItem[] = useMemo(
     () =>
-      t.playground.tiles.map((tile, i) => ({
-        ...tile,
-        color: gallery[i]?.color ?? "indigo",
-        image: gallery[i]?.image ?? "",
-        linkUrl: gallery[i]?.linkUrl ?? "",
+      cms.playground.map((tile) => ({
+        title: lang === "id" ? tile.title_id || tile.title_en : tile.title_en,
+        caption: lang === "id" ? tile.caption_id || tile.caption_en : tile.caption_en,
+        category: lang === "id" ? tile.category_id || tile.category_en : tile.category_en,
+        color: tile.color,
+        image: tile.image_url,
+        linkUrl: tile.link_url,
       })),
-    [t.playground.tiles]
+    [cms.playground, lang]
   );
 
   const stateRef = useRef({
@@ -363,7 +410,9 @@ export default function Playground() {
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const fontFamily = getComputedStyle(document.body).fontFamily || "system-ui, sans-serif";
-    const sprites = buildTileSprites(tiles, TILE_W, TILE_H, dpr, fontFamily);
+    const sprites = buildTileSprites(tiles, TILE_W, TILE_H, dpr, fontFamily, () => {
+      stateRef.current.dirty = true;
+    });
 
     let width = 0;
     let height = 0;
@@ -670,12 +719,11 @@ export default function Playground() {
               }}
             >
               {selectedTile.image && (
-                <Image
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
                   src={selectedTile.image}
                   alt={selectedTile.caption}
-                  fill
-                  sizes="820px"
-                  className="object-cover"
+                  className="absolute inset-0 h-full w-full object-cover"
                 />
               )}
 

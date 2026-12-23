@@ -21,7 +21,7 @@ const slideSpecs = [
 const COPIES = [0, 1, 2];
 
 export default function AboutPageView() {
-  const { t, frosted } = useSite();
+  const { lang, t, cms, frosted } = useSite();
   const galleryRef = useRef<HTMLDivElement>(null);
   const copyRefs = useRef<(HTMLDivElement | null)[]>([]);
   const cycleWidthRef = useRef(0);
@@ -270,22 +270,28 @@ export default function AboutPageView() {
           </Reveal>
 
           <div>
-            {t.experience.roles.map((role, idx) => (
-              <Reveal key={`${role.role}-${role.period}`} delay={idx * 50}>
-                <div className={`border-t border-line pt-6 ${idx === 0 ? "mt-3" : "mt-6"}`}>
-                  <p className="text-[0.833rem] font-medium tracking-[0.07em] text-label">
-                    {role.period}
-                  </p>
-                  <h3 className="mt-1.5 text-[1.2rem] font-normal leading-[1.2] tracking-[-0.01em] text-fg">
-                    {role.role}
-                  </h3>
-                  <p className="mt-2 text-base leading-[1.6] text-fg/85">{role.description}</p>
-                  <p className="mt-1.5 text-base text-label">
-                    {role.organization} · {profile.location}
-                  </p>
-                </div>
-              </Reveal>
-            ))}
+            {cms.experiences.map((role, idx) => {
+              const title = lang === "id" ? role.role_id || role.role_en : role.role_en;
+              const period = lang === "id" ? role.period_id || role.period_en : role.period_en;
+              const desc = lang === "id" ? role.description_id || role.description_en : role.description_en;
+              const org = lang === "id" ? role.organization_id || role.organization_en : role.organization_en;
+              return (
+                <Reveal key={role.id} delay={idx * 50}>
+                  <div className={`border-t border-line pt-6 ${idx === 0 ? "mt-3" : "mt-6"}`}>
+                    <p className="text-[0.833rem] font-medium tracking-[0.07em] text-label">
+                      {period}
+                    </p>
+                    <h3 className="mt-1.5 text-[1.2rem] font-normal leading-[1.2] tracking-[-0.01em] text-fg">
+                      {title}
+                    </h3>
+                    <p className="mt-2 text-base leading-[1.6] text-fg/85">{desc}</p>
+                    <p className="mt-1.5 text-base text-label">
+                      {org} · {profile.location}
+                    </p>
+                  </div>
+                </Reveal>
+              );
+            })}
           </div>
         </section>
       </div>

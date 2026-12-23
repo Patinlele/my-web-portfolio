@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import {
   useCallback,
   useEffect,
@@ -10,26 +9,10 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { gallery, projects } from "@/data/portfolio";
 import { useSite } from "./SiteProvider";
 import FrostOverlay from "./FrostOverlay";
 import { MagneticButton, MagneticLink } from "./MagneticPill";
 import { playClose, playExpand, playScrollTick, playThrow, playWoosh } from "@/lib/sfx";
-
-const baseMeta = [
-  ...projects.map((p) => ({
-    image: "",
-    color: p.color,
-    linkUrl: p.demoUrl,
-    tags: p.tags,
-  })),
-  ...gallery.slice(0, 4).map((g) => ({
-    image: g.image,
-    color: g.color,
-    linkUrl: g.linkUrl,
-    tags: [] as string[],
-  })),
-];
 
 const cardPalettes: Record<string, string> = {
   indigo: "linear-gradient(145deg, #1b1f3b 0%, #2c3566 55%, #121426 100%)",
@@ -48,7 +31,7 @@ type ExpandState = {
 };
 
 export default function Gallery() {
-  const { t, frosted, setContactOpen, setScrollLocked } = useSite();
+  const { lang, t, cms, frosted, setContactOpen, setScrollLocked } = useSite();
   const [expanded, setExpanded] = useState<ExpandState | null>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -62,11 +45,17 @@ export default function Gallery() {
 
   const works = useMemo(
     () =>
-      t.gallery.items.map((item, i) => ({
-        ...item,
-        ...(baseMeta[i] ?? { image: "", color: "indigo", linkUrl: "", tags: [] }),
+      cms.works.map((item) => ({
+        id: item.id,
+        title: lang === "id" ? item.title_id || item.title_en : item.title_en,
+        caption: lang === "id" ? item.caption_id || item.caption_en : item.caption_en,
+        category: lang === "id" ? item.category_id || item.category_en : item.category_en,
+        image: item.image_url,
+        color: item.color,
+        linkUrl: item.link_url,
+        tags: item.tags,
       })),
-    [t.gallery.items]
+    [cms.works, lang]
   );
 
   // Triple-copy array for seamless infinite loop in both directions
@@ -383,13 +372,12 @@ export default function Gallery() {
             >
               <div className="case-card__media absolute inset-0">
                 {item.image ? (
-                  <Image
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
                     src={item.image}
                     alt={item.caption}
-                    fill
                     draggable={false}
-                    sizes="(max-width: 768px) 86vw, 900px"
-                    className="object-cover"
+                    className="h-full w-full object-cover"
                   />
                 ) : (
                   <div
@@ -469,12 +457,11 @@ export default function Gallery() {
               style={{ background: cardPalettes[selected.color] ?? cardPalettes.indigo }}
             >
               {selected.image && (
-                <Image
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
                   src={selected.image}
                   alt={selected.caption}
-                  fill
-                  sizes="920px"
-                  className="object-cover"
+                  className="absolute inset-0 h-full w-full object-cover"
                 />
               )}
 
