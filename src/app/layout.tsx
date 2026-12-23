@@ -18,8 +18,7 @@ const geist = Geist({
 
 export const metadata: Metadata = {
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ??
-      "https://my-portfolio-ashy-nine-31.vercel.app"
+    process.env.NEXT_PUBLIC_SITE_URL ?? "https://faathin.my.id"
   ),
   title: `Made by Faathin — ${profile.role}`,
   description: profile.tagline,
