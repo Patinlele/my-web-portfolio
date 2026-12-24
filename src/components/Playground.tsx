@@ -29,6 +29,12 @@ const TILE_H = 320;
 const GAP = 10;
 const STEP_X = TILE_W + GAP;
 const STEP_Y = TILE_H + GAP;
+const MIN_ZOOM = 0.35;
+const MAX_ZOOM = 2.4;
+
+function clampZoom(z: number) {
+  return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z));
+}
 
 type MorphPhase = "idle" | "expanding" | "expanded" | "collapsing";
 
@@ -156,12 +162,16 @@ export default function Playground() {
   const [morphStyle, setMorphStyle] = useState<CSSProperties | undefined>(undefined);
   const [dragging, setDragging] = useState(false);
   const [tileDetail, setTileDetail] = useState<TileDetailState | null>(null);
+  const [zoomPercent, setZoomPercent] = useState(100);
 
   const slotRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const timerRef = useRef(0);
   const detailTimerRef = useRef(0);
+  const phaseRef = useRef<MorphPhase>("idle");
+  const tileDetailOpenRef = useRef(false);
+  const lastReportedZoomPctRef = useRef(100);
 
   const tiles: TileItem[] = useMemo(
     () =>
@@ -183,6 +193,10 @@ export default function Playground() {
     vy: 0,
     bendX: 0,
     bendY: 0,
+    zoom: 1,
+    targetZoom: 1,
+    zoomFocusX: 0,
+    zoomFocusY: 0,
     dirty: true,
     inView: true,
   });
@@ -195,13 +209,34 @@ export default function Playground() {
     lastMoveTime: 0,
     moved: false,
   });
+  const pinchRef = useRef({
+    active: false,
+    lastDist: 0,
+    lastMidX: 0,
+    lastMidY: 0,
+    justEndedAt: 0,
+  });
 
   const isExpandedUI = phase === "expanding" || phase === "expanded";
   const selectedTile = tileDetail !== null ? tiles[tileDetail.itemIndex] ?? null : null;
 
   useEffect(() => {
+    phaseRef.current = phase;
+    tileDetailOpenRef.current = tileDetail !== null;
     setScrollLocked(phase !== "idle" || tileDetail !== null);
   }, [phase, tileDetail, setScrollLocked]);
+
+  const zoomToTarget = useCallback((nextZoom: number, focusX?: number, focusY?: number) => {
+    const canvas = canvasRef.current;
+    const st = stateRef.current;
+    const clamped = clampZoom(nextZoom);
+    const fx = focusX ?? (canvas ? canvas.clientWidth * 0.5 : window.innerWidth * 0.5);
+    const fy = focusY ?? (canvas ? canvas.clientHeight * 0.5 : window.innerHeight * 0.5);
+    st.targetZoom = clamped;
+    st.zoomFocusX = fx;
+    st.zoomFocusY = fy;
+    st.dirty = true;
+  }, []);
 
   function getDetailTargetStyle(): CSSProperties {
     const vw = window.innerWidth;
@@ -226,21 +261,24 @@ export default function Playground() {
       const localY = clientY - rect.top;
 
       const st = stateRef.current;
-      const row = Math.floor((localY - st.y) / STEP_Y);
-      const tileTopLocal = row * STEP_Y + st.y;
-      if (localY < tileTopLocal || localY > tileTopLocal + TILE_H) return;
+      const worldX = (localX - st.x) / st.zoom;
+      const worldY = (localY - st.y) / st.zoom;
+
+      const row = Math.floor(worldY / STEP_Y);
+      const tileTopWorld = row * STEP_Y;
+      if (worldY < tileTopWorld || worldY > tileTopWorld + TILE_H) return;
 
       const staggerX = (Math.abs(row) % 2) * (STEP_X * 0.5);
-      const col = Math.floor((localX - st.x - staggerX) / STEP_X);
-      const tileLeftLocal = col * STEP_X + st.x + staggerX;
-      if (localX < tileLeftLocal || localX > tileLeftLocal + TILE_W) return;
+      const col = Math.floor((worldX - staggerX) / STEP_X);
+      const tileLeftWorld = col * STEP_X + staggerX;
+      if (worldX < tileLeftWorld || worldX > tileLeftWorld + TILE_W) return;
 
       const itemIndex = Math.abs(row * 3 + col * 5) % tiles.length;
       const originRect = {
-        top: rect.top + tileTopLocal,
-        left: rect.left + tileLeftLocal,
-        width: TILE_W,
-        height: TILE_H,
+        top: rect.top + tileTopWorld * st.zoom + st.y,
+        left: rect.left + tileLeftWorld * st.zoom + st.x,
+        width: TILE_W * st.zoom,
+        height: TILE_H * st.zoom,
       };
 
       window.clearTimeout(detailTimerRef.current);
@@ -355,6 +393,9 @@ export default function Playground() {
 
     const rect = slot.getBoundingClientRect();
     playClose();
+    if (Math.abs(stateRef.current.targetZoom - 1) > 0.01) {
+      zoomToTarget(1);
+    }
     setPhase("collapsing");
     setMorphStyle({
       position: "fixed",
@@ -372,7 +413,7 @@ export default function Playground() {
       setMorphStyle(undefined);
       setPhase("idle");
     }, 540);
-  }, [phase]);
+  }, [phase, zoomToTarget]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -385,11 +426,23 @@ export default function Playground() {
         }
         return;
       }
-      if (phase !== "idle" && e.key === "Escape") closeExpand();
+      if (phase !== "idle") {
+        if (e.key === "Escape") closeExpand();
+        else if (e.key === "+" || e.key === "=") {
+          e.preventDefault();
+          zoomToTarget(stateRef.current.targetZoom * 1.25);
+        } else if (e.key === "-" || e.key === "_") {
+          e.preventDefault();
+          zoomToTarget(stateRef.current.targetZoom / 1.25);
+        } else if (e.key === "0") {
+          e.preventDefault();
+          zoomToTarget(1);
+        }
+      }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [phase, tileDetail, closeExpand, closeTileDetail, tiles.length]);
+  }, [phase, tileDetail, closeExpand, closeTileDetail, tiles.length, zoomToTarget]);
 
   useEffect(() => {
     return () => {
@@ -409,8 +462,9 @@ export default function Playground() {
     if (!ctx) return;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const spriteDpr = Math.min(Math.max(dpr, 1.5) * 1.25, 2.5);
     const fontFamily = getComputedStyle(document.body).fontFamily || "system-ui, sans-serif";
-    const sprites = buildTileSprites(tiles, TILE_W, TILE_H, dpr, fontFamily, () => {
+    const sprites = buildTileSprites(tiles, TILE_W, TILE_H, spriteDpr, fontFamily, () => {
       stateRef.current.dirty = true;
     });
 
@@ -419,6 +473,7 @@ export default function Playground() {
     let rafId = 0;
     let lastCellX = 0;
     let lastCellY = 0;
+    let lastZoomStep = Math.round(stateRef.current.zoom * 8);
 
     function drawFrame() {
       const st = stateRef.current;
@@ -426,26 +481,37 @@ export default function Playground() {
       ctx!.fillRect(0, 0, width, height);
 
       const speedMag = Math.hypot(st.bendX, st.bendY);
-      const scale = Math.max(0.94, 1 - speedMag * 0.0018);
+      const bendScale = Math.max(0.94, 1 - speedMag * 0.0018);
       const skewX = st.bendX * 0.0042;
       const skewY = st.bendY * 0.0042;
 
       ctx!.save();
       ctx!.translate(width * 0.5, height * 0.5);
-      ctx!.transform(scale, skewY, skewX, scale, 0, 0);
+      ctx!.transform(bendScale, skewY, skewX, bendScale, 0, 0);
       ctx!.translate(-width * 0.5, -height * 0.5);
 
-      const startCol = Math.floor(-st.x / STEP_X) - 1;
-      const endCol = Math.ceil((width - st.x) / STEP_X) + 1;
-      const startRow = Math.floor(-st.y / STEP_Y) - 1;
-      const endRow = Math.ceil((height - st.y) / STEP_Y) + 1;
+      ctx!.translate(st.x, st.y);
+      ctx!.scale(st.zoom, st.zoom);
+
+      const invZoom = 1 / st.zoom;
+      const padX = width * 0.14 * invZoom;
+      const padY = height * 0.14 * invZoom;
+      const worldLeft = -st.x * invZoom - padX;
+      const worldRight = (width - st.x) * invZoom + padX;
+      const worldTop = -st.y * invZoom - padY;
+      const worldBottom = (height - st.y) * invZoom + padY;
+
+      const startCol = Math.floor(worldLeft / STEP_X) - 1;
+      const endCol = Math.ceil(worldRight / STEP_X) + 1;
+      const startRow = Math.floor(worldTop / STEP_Y) - 1;
+      const endRow = Math.ceil(worldBottom / STEP_Y) + 1;
 
       for (let row = startRow; row <= endRow; row++) {
         const staggerX = (Math.abs(row) % 2) * (STEP_X * 0.5);
-        const y = row * STEP_Y + st.y;
+        const y = row * STEP_Y;
         for (let col = startCol; col <= endCol; col++) {
           const idx = Math.abs(row * 3 + col * 5) % sprites.length;
-          const x = col * STEP_X + st.x + staggerX;
+          const x = col * STEP_X + staggerX;
           ctx!.drawImage(sprites[idx], x, y, TILE_W, TILE_H);
         }
       }
@@ -470,6 +536,129 @@ export default function Playground() {
     resizeToViewport();
     window.addEventListener("resize", resizeToViewport);
 
+    // Desktop scroll-wheel & laptop trackpad pinch zoom (anchored to cursor)
+    function onWheel(e: WheelEvent) {
+      if (tileDetailOpenRef.current) return;
+      const isExpanded = phaseRef.current === "expanded";
+      const isPinchOrMod = e.ctrlKey || e.metaKey;
+      // In expanded mode, plain scroll zooms directly; in embedded mode, Ctrl/Cmd+scroll or trackpad pinch zooms so homepage scroll is never trapped
+      if (!isExpanded && !isPinchOrMod) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      const rect = canvas!.getBoundingClientRect();
+      const focusX = e.clientX - rect.left;
+      const focusY = e.clientY - rect.top;
+
+      let deltaY = e.deltaY;
+      if (e.deltaMode === 1) deltaY *= 24;
+      else if (e.deltaMode === 2) deltaY *= 240;
+      const clampedDelta = Math.max(-180, Math.min(180, deltaY));
+
+      const sensitivity = e.ctrlKey ? 0.0085 : 0.0016;
+      const factor = Math.exp(-clampedDelta * sensitivity);
+
+      const st = stateRef.current;
+      st.targetZoom = clampZoom(st.targetZoom * factor);
+      st.zoomFocusX = focusX;
+      st.zoomFocusY = focusY;
+      st.dirty = true;
+    }
+
+    // Mobile two-finger pinch-to-zoom + simultaneous midpoint pan
+    function getTouchMetrics(touches: TouchList) {
+      const rect = canvas!.getBoundingClientRect();
+      const t0 = touches[0];
+      const t1 = touches[1];
+      const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+      const midX = (t0.clientX + t1.clientX) * 0.5 - rect.left;
+      const midY = (t0.clientY + t1.clientY) * 0.5 - rect.top;
+      return { dist, midX, midY };
+    }
+
+    function onTouchStart(e: TouchEvent) {
+      if (tileDetailOpenRef.current) return;
+      if (e.touches.length >= 2) {
+        e.preventDefault();
+        const { dist, midX, midY } = getTouchMetrics(e.touches);
+        dragRef.current.active = false;
+        dragRef.current.moved = true;
+        setDragging(false);
+        stateRef.current.vx = 0;
+        stateRef.current.vy = 0;
+        pinchRef.current = {
+          active: true,
+          lastDist: Math.max(dist, 1),
+          lastMidX: midX,
+          lastMidY: midY,
+          justEndedAt: pinchRef.current.justEndedAt,
+        };
+      }
+    }
+
+    function onTouchMove(e: TouchEvent) {
+      if (tileDetailOpenRef.current) return;
+      if (e.touches.length >= 2) {
+        e.preventDefault();
+        const { dist, midX, midY } = getTouchMetrics(e.touches);
+        const pinch = pinchRef.current;
+        if (!pinch.active) {
+          pinch.active = true;
+          pinch.lastDist = Math.max(dist, 1);
+          pinch.lastMidX = midX;
+          pinch.lastMidY = midY;
+          return;
+        }
+
+        const st = stateRef.current;
+        const scaleFactor = dist / Math.max(pinch.lastDist, 1);
+        const prevZoom = st.zoom;
+        const nextZoom = clampZoom(prevZoom * scaleFactor);
+
+        // Pan smoothly with the 2-finger midpoint first, then scale around midpoint
+        st.x += midX - pinch.lastMidX;
+        st.y += midY - pinch.lastMidY;
+
+        const ratio = nextZoom / prevZoom;
+        st.x = midX - (midX - st.x) * ratio;
+        st.y = midY - (midY - st.y) * ratio;
+        st.zoom = nextZoom;
+        st.targetZoom = nextZoom;
+        st.zoomFocusX = midX;
+        st.zoomFocusY = midY;
+        st.dirty = true;
+
+        pinch.lastDist = Math.max(dist, 1);
+        pinch.lastMidX = midX;
+        pinch.lastMidY = midY;
+      } else if (phaseRef.current === "expanded") {
+        // Prevent browser pull-to-refresh or rubber-banding in fullscreen mode
+        e.preventDefault();
+      }
+    }
+
+    function onTouchEnd(e: TouchEvent) {
+      if (pinchRef.current.active && e.touches.length < 2) {
+        pinchRef.current.active = false;
+        pinchRef.current.justEndedAt = performance.now();
+        dragRef.current.active = false;
+        dragRef.current.moved = true;
+      }
+    }
+
+    function onSafariGesture(e: Event) {
+      e.preventDefault();
+    }
+
+    stage.addEventListener("wheel", onWheel, { passive: false });
+    stage.addEventListener("touchstart", onTouchStart, { passive: false });
+    stage.addEventListener("touchmove", onTouchMove, { passive: false });
+    stage.addEventListener("touchend", onTouchEnd, { passive: true });
+    stage.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    stage.addEventListener("gesturestart", onSafariGesture);
+    stage.addEventListener("gesturechange", onSafariGesture);
+
     const io = new IntersectionObserver(
       (entries) => {
         stateRef.current.inView = entries[0]?.isIntersecting ?? true;
@@ -484,7 +673,20 @@ export default function Playground() {
       const st = stateRef.current;
       if (!st.inView) return;
 
-      if (!dragRef.current.active) {
+      // Smooth spring-like zoom interpolation anchored to cursor / focus point
+      if (Math.abs(st.targetZoom - st.zoom) > 0.0006) {
+        const prevZoom = st.zoom;
+        st.zoom += (st.targetZoom - st.zoom) * 0.22;
+        if (Math.abs(st.targetZoom - st.zoom) <= 0.0006) {
+          st.zoom = st.targetZoom;
+        }
+        const ratio = st.zoom / prevZoom;
+        st.x = st.zoomFocusX - (st.zoomFocusX - st.x) * ratio;
+        st.y = st.zoomFocusY - (st.zoomFocusY - st.y) * ratio;
+        st.dirty = true;
+      }
+
+      if (!dragRef.current.active && !pinchRef.current.active) {
         if (Math.abs(st.vx) > 0.04 || Math.abs(st.vy) > 0.04) {
           st.x += st.vx;
           st.y += st.vy;
@@ -512,9 +714,24 @@ export default function Playground() {
       if (!st.dirty) return;
       st.dirty = false;
 
+      // Subtle Apple Digital Crown detent tick when crossing zoom steps
+      const zoomStep = Math.round(st.zoom * 8);
+      if (zoomStep !== lastZoomStep) {
+        lastZoomStep = zoomStep;
+        playScrollTick(10);
+      }
+
+      const pct = Math.round(st.zoom * 100);
+      if (pct !== lastReportedZoomPctRef.current) {
+        lastReportedZoomPctRef.current = pct;
+        setZoomPercent(pct);
+      }
+
       // Apple scroll-wheel detent tick whenever dragging/coasting crosses a tile grid boundary
-      const cellX = Math.floor(st.x / STEP_X);
-      const cellY = Math.floor(st.y / STEP_Y);
+      const scaledStepX = STEP_X * st.zoom;
+      const scaledStepY = STEP_Y * st.zoom;
+      const cellX = Math.floor(st.x / scaledStepX);
+      const cellY = Math.floor(st.y / scaledStepY);
       if (cellX !== lastCellX || cellY !== lastCellY) {
         lastCellX = cellX;
         lastCellY = cellY;
@@ -529,12 +746,19 @@ export default function Playground() {
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resizeToViewport);
+      stage.removeEventListener("wheel", onWheel);
+      stage.removeEventListener("touchstart", onTouchStart);
+      stage.removeEventListener("touchmove", onTouchMove);
+      stage.removeEventListener("touchend", onTouchEnd);
+      stage.removeEventListener("touchcancel", onTouchEnd);
+      stage.removeEventListener("gesturestart", onSafariGesture);
+      stage.removeEventListener("gesturechange", onSafariGesture);
       io.disconnect();
     };
   }, [tiles]);
 
   function onPointerDown(e: ReactPointerEvent<HTMLDivElement>) {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || pinchRef.current.active) return;
     dragRef.current = {
       active: true,
       startX: e.clientX,
@@ -546,12 +770,15 @@ export default function Playground() {
     };
     stateRef.current.vx = 0;
     stateRef.current.vy = 0;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    // In embedded mode on touch screens, avoid pointer capture so vertical page scroll (touch-pan-y) stays smooth
+    if (phase !== "idle" || e.pointerType !== "touch") {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
     setDragging(true);
   }
 
   function onPointerMove(e: ReactPointerEvent<HTMLDivElement>) {
-    if (!dragRef.current.active) return;
+    if (!dragRef.current.active || pinchRef.current.active) return;
     const now = performance.now();
     const dx = e.clientX - dragRef.current.lastX;
     const dy = e.clientY - dragRef.current.lastY;
@@ -575,14 +802,15 @@ export default function Playground() {
 
   function onPointerUp(e: ReactPointerEvent<HTMLDivElement>) {
     if (!dragRef.current.active) return;
-    const wasClick = !dragRef.current.moved;
+    const recentlyPinched = performance.now() - pinchRef.current.justEndedAt < 260;
+    const wasClick = !dragRef.current.moved && !recentlyPinched && !pinchRef.current.active;
     const idleMs = performance.now() - dragRef.current.lastMoveTime;
     dragRef.current.active = false;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
 
-    if (idleMs > 90) {
+    if (idleMs > 90 || recentlyPinched) {
       stateRef.current.vx = 0;
       stateRef.current.vy = 0;
     } else {
@@ -616,12 +844,13 @@ export default function Playground() {
           <div
             ref={stageRef}
             style={morphStyle}
+            data-lenis-prevent={isExpandedUI ? "" : undefined}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
             className={`relative h-full w-full overflow-hidden border border-line bg-[#111111] ${
-              phase === "idle" ? "rounded-[16px]" : ""
+              phase === "idle" ? "touch-pan-y rounded-[16px]" : "touch-none"
             } ${dragging ? "cursor-grabbing select-none" : "cursor-grab"}`}
           >
             {/* Full-viewport pre-painted canvas centered inside stage for zero-flash seamless expand */}
@@ -662,9 +891,47 @@ export default function Playground() {
               </button>
             )}
 
-            <span className="pointer-events-none absolute bottom-4 left-4 z-30 rounded-full border border-white/15 bg-black/55 px-3.5 py-1.5 text-xs text-white/80 backdrop-blur-md">
+            <span className="pointer-events-none absolute bottom-4 left-4 z-30 max-w-[calc(100%-9.5rem)] truncate rounded-full border border-white/15 bg-black/55 px-3.5 py-1.5 text-xs text-white/80 backdrop-blur-md">
               {isExpandedUI ? t.playground.hintExpanded : t.playground.hint}
             </span>
+
+            {/* Zoom Controls Pill */}
+            <div
+              onPointerDown={(e) => e.stopPropagation()}
+              onPointerUp={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
+              onTouchMove={(e) => e.stopPropagation()}
+              className="absolute bottom-4 right-4 z-30 flex items-center gap-0.5 rounded-full border border-white/15 bg-black/55 p-1 text-xs text-white/85 backdrop-blur-md"
+            >
+              <button
+                type="button"
+                onClick={() => zoomToTarget(stateRef.current.targetZoom / 1.25)}
+                aria-label={t.playground.zoomOut}
+                title={t.playground.zoomOut}
+                className="flex size-7 cursor-pointer items-center justify-center rounded-full text-sm transition-colors hover:bg-white/15"
+              >
+                −
+              </button>
+              <button
+                type="button"
+                onClick={() => zoomToTarget(1)}
+                aria-label={t.playground.resetZoom}
+                title={t.playground.resetZoom}
+                className="min-w-[3.1rem] cursor-pointer rounded-full px-1.5 py-1 text-center font-mono text-[11px] tabular-nums transition-colors hover:bg-white/15"
+              >
+                {zoomPercent}%
+              </button>
+              <button
+                type="button"
+                onClick={() => zoomToTarget(stateRef.current.targetZoom * 1.25)}
+                aria-label={t.playground.zoomIn}
+                title={t.playground.zoomIn}
+                className="flex size-7 cursor-pointer items-center justify-center rounded-full text-sm transition-colors hover:bg-white/15"
+              >
+                +
+              </button>
+            </div>
           </div>
         </div>
       </div>
