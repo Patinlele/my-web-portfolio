@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { useSite } from "./SiteProvider";
-import { playClick, playHihuu, playRopeSnap, playWoosh } from "@/lib/sfx";
+import { playClick, playHihuu, playRopeSnap, playWoosh, preloadHihuu } from "@/lib/sfx";
 
 // Exact 16:9 ratio matching /spanduk-pecel-lele.jpg
 const SEG_X = 40;
@@ -63,6 +63,8 @@ type Constraint = {
 type RopeChain = {
   cornerIdx: number;
   nodeIndices: number[];
+  constraintIndices: number[];
+  side: -1 | 1;
   anchorX: number;
   anchorY: number;
   anchorZ: number;
@@ -295,6 +297,7 @@ export default function SpandukCloth() {
     for (const { cornerIdx, ax, ay, az } of cornerAnchors) {
       const cp = particles[cornerIdx];
       const nodeIndices: number[] = [];
+      const constraintIndices: number[] = [];
 
       // Create ROPE_NODES - 1 rope particles (0 = wall anchor pinned, 1..N-2 = free rope segments)
       // and connect the final segment directly to `cornerIdx` in the cloth!
@@ -323,6 +326,7 @@ export default function SpandukCloth() {
       const totalDist = Math.hypot(cp.x - ax, cp.y - ay, cp.z - az);
       const segRest = (totalDist / (ROPE_NODES - 1)) * 0.985;
       for (let s = 0; s < nodeIndices.length - 1; s++) {
+        constraintIndices.push(constraints.length);
         constraints.push({
           a: nodeIndices[s],
           b: nodeIndices[s + 1],
@@ -342,6 +346,8 @@ export default function SpandukCloth() {
       ropes.push({
         cornerIdx,
         nodeIndices,
+        constraintIndices,
+        side: ax < 0 ? -1 : 1,
         anchorX: ax,
         anchorY: ay,
         anchorZ: az,
@@ -383,12 +389,13 @@ export default function SpandukCloth() {
     let lastWorldY = 0;
     let isTouchGrab = false;
     let isSnapped = false;
-    let hihuuTimer = 0;
+    let strain = 0;
     let inView = true;
 
     function triggerSnap(pullDirX: number, pullDirY: number) {
       if (isSnapped) return;
       isSnapped = true;
+      strain = 0;
       grabbedIdx = -1;
       isTouchGrab = false;
       setGrabbing(false);
@@ -396,10 +403,8 @@ export default function SpandukCloth() {
       setHihuuKey((k) => k + 1);
 
       playRopeSnap();
-      window.clearTimeout(hihuuTimer);
-      hihuuTimer = window.setTimeout(() => {
-        playHihuu();
-      }, 170);
+      // Sample-accurate Web Audio scheduling (no setTimeout autoplay block on mobile!)
+      playHihuu(0.14);
 
       // Give the cloth a dramatic downward + flutter impulse as all 4 ropes tear loose
       for (let i = 0; i < clothVertCount; i++) {
@@ -410,19 +415,19 @@ export default function SpandukCloth() {
         p.oz = p.z - (0.04 + (p.ry / CLOTH_H) * 0.05);
       }
 
-      // Whip the 4 severed rope tails back toward their wall anchors
+      // Let the 4 severed rope tails recoil outward toward the wall edges and drop under gravity
       for (const rope of ropes) {
         for (let s = 1; s < rope.nodeIndices.length - 1; s++) {
           const rp = particles[rope.nodeIndices[s]];
-          rp.ox = rp.x - Math.sign(rope.anchorX) * 0.14;
-          rp.oy = rp.y + 0.04;
+          rp.ox = rp.x - rope.side * 0.08;
+          rp.oy = rp.y + 0.05;
         }
       }
     }
 
     function resetBanner() {
-      window.clearTimeout(hihuuTimer);
       isSnapped = false;
+      strain = 0;
       grabbedIdx = -1;
       isTouchGrab = false;
       setGrabbing(false);
@@ -475,6 +480,7 @@ export default function SpandukCloth() {
       isTouchGrab = touch;
       setGrabbing(true);
       playClick();
+      preloadHihuu();
 
       // Tactile ripple impulse on grab
       const pokeRadius = 1.6;
@@ -583,6 +589,41 @@ export default function SpandukCloth() {
       camera.position.z = Math.max(fitHeightZ, fitWidthZ);
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
+
+      // Keep the 4 rope wall anchors ALWAYS outside the visible viewport edges (even on ultrawide monitors!)
+      const visibleHalfW = camera.position.z * Math.tan(fovRad / 2) * camera.aspect;
+      const anchorHalfW = Math.max(CLOTH_W * 0.5 + 3.0, visibleHalfW + 1.1);
+      for (const rope of ropes) {
+        rope.anchorX = rope.side * anchorHalfW;
+        const cp = particles[rope.cornerIdx];
+        const totalDist = Math.hypot(cp.rx - rope.anchorX, cp.ry - rope.anchorY, -rope.anchorZ);
+        const segRest = (totalDist / (ROPE_NODES - 1)) * 0.985;
+
+        for (let s = 0; s < ROPE_NODES - 1; s++) {
+          const t = s / (ROPE_NODES - 1);
+          const rx = rope.anchorX + (cp.rx - rope.anchorX) * t;
+          const ry = rope.anchorY + (cp.ry - rope.anchorY) * t;
+          const rp = particles[rope.nodeIndices[s]];
+          rp.rx = rx;
+          rp.ry = ry;
+          if (s === 0) {
+            rp.x = rx;
+            rp.y = ry;
+            rp.z = rope.anchorZ;
+            rp.ox = rx;
+            rp.oy = ry;
+            rp.oz = rope.anchorZ;
+          } else if (!isSnapped) {
+            rp.x = rx;
+            rp.y = ry;
+            rp.ox = rx;
+            rp.oy = ry;
+          }
+        }
+        for (const cIdx of rope.constraintIndices) {
+          constraints[cIdx].rest = segRest;
+        }
+      }
     }
     onResize();
     const ro = new ResizeObserver(onResize);
@@ -605,17 +646,18 @@ export default function SpandukCloth() {
       time += 0.011;
       const isDragging = grabbedIdx !== -1 && !isSnapped;
 
-      // Soften elastic restoring tension while actively dragging so BOTH cloth & ropes stretch dramatically!
+      // When snapped, ZERO restoring force on both cloth AND ropes so broken ropes hang limp under gravity
+      // instead of floating horizontally in mid-air!
       const clothRestore = isSnapped ? 0 : isDragging ? 0.0045 : 0.017;
       const cornerRestore = isSnapped ? 0 : isDragging ? 0.012 : 0.065;
-      const ropeRestore = isSnapped ? 0.022 : isDragging ? 0.003 : 0.014;
+      const ropeRestore = isSnapped ? 0 : isDragging ? 0.003 : 0.014;
 
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
         if (p.pinned) continue;
 
         const isRopeNode = i >= clothVertCount;
-        const damp = isSnapped && !isRopeNode ? 0.985 : DAMPING;
+        const damp = isSnapped ? (isRopeNode ? 0.972 : 0.986) : DAMPING;
 
         const vx = (p.x - p.ox) * damp;
         const vy = (p.y - p.oy) * damp;
@@ -625,9 +667,11 @@ export default function SpandukCloth() {
         p.oy = p.y;
         p.oz = p.z;
 
-        // Subtle calm evening breeze (or flutter while plummeting!)
+        // Subtle calm evening breeze (or natural droop sway when snapped)
         const gentleWave = isRopeNode
-          ? Math.sin(p.rx * 0.4 + time * 1.1) * 0.0006
+          ? isSnapped
+            ? Math.sin(p.ry * 0.6 + time * 2.0) * 0.0008
+            : Math.sin(p.rx * 0.4 + time * 1.1) * 0.0006
           : isSnapped
             ? Math.sin(p.rx * 0.9 + time * 5.2) * 0.0045
             : Math.sin(p.rx * 0.55 + time * 1.25) * Math.cos(p.ry * 0.5 + time * 0.8) * 0.0014 +
@@ -637,35 +681,44 @@ export default function SpandukCloth() {
         const restoreX = (p.rx - p.x) * k;
         const restoreY = (p.ry - p.y) * k;
         const restoreZ = -p.z * (k * 0.55);
-        const grav = isSnapped && !isRopeNode ? -0.0135 : isSnapped && isRopeNode ? -0.0045 : GRAVITY;
+        const grav = isSnapped ? (isRopeNode ? -0.0125 : -0.0145) : GRAVITY;
 
         p.x += vx + restoreX;
         p.y += vy + grav + restoreY;
         p.z += vz + gentleWave + restoreZ;
       }
 
-      // Apply generous, stretchy Gaussian grab pull around the grabbed point + snap detection!
+      // Apply generous, stretchy Gaussian grab pull around the grabbed point + sustained-strain snap detection!
       if (isDragging) {
         const gp = particles[grabbedIdx];
         const rawDx = grabbedX - gp.rx;
         const rawDy = grabbedY - gp.ry;
         const rawPullMag = Math.hypot(rawDx, rawDy);
-        const snapThreshold = isTouchGrab ? 2.55 : 3.25;
 
-        if (rawPullMag >= snapThreshold) {
+        // Require an intentional strong pull (not accidental gentle tugs) to build strain & snap!
+        const strainStart = isTouchGrab ? 2.65 : 3.5;
+        const hardYankSnap = isTouchGrab ? 4.8 : 6.2;
+
+        if (rawPullMag > strainStart) {
+          const excess = (rawPullMag - strainStart) / (hardYankSnap - strainStart);
+          strain = Math.min(1, strain + 0.018 + excess * 0.055);
+        } else {
+          strain = Math.max(0, strain - 0.045);
+        }
+
+        if (strain >= 1 || rawPullMag >= hardYankSnap) {
           triggerSnap(rawDx / Math.max(rawPullMag, 0.01), rawDy / Math.max(rawPullMag, 0.01));
         } else {
-          const pullDx = Math.max(-3.6, Math.min(3.6, rawDx));
-          const pullDy = Math.max(-2.9, Math.min(2.9, rawDy));
-          const targetX = gp.rx + pullDx * 0.92;
-          const targetY = gp.ry + pullDy * 0.92;
+          const pullDx = Math.max(-4.2, Math.min(4.2, rawDx));
+          const pullDy = Math.max(-3.4, Math.min(3.4, rawDy));
+          const targetX = gp.rx + pullDx * 0.88;
+          const targetY = gp.ry + pullDy * 0.88;
           const pullMag = Math.hypot(pullDx, pullDy);
-          const targetZ = Math.min(1.55, 0.45 + pullMag * 0.35);
+          const targetZ = Math.min(1.6, 0.42 + pullMag * 0.32);
 
-          // High-tension micro-tremor right before the ropes snap!
-          const tension = Math.max(0, (rawPullMag - snapThreshold * 0.62) / (snapThreshold * 0.38));
-          const shakeX = tension > 0 ? (Math.random() - 0.5) * 0.11 * tension : 0;
-          const shakeY = tension > 0 ? (Math.random() - 0.5) * 0.11 * tension : 0;
+          // High-tension micro-tremor warns the user right before the ropes snap!
+          const shakeX = strain > 0.12 ? (Math.random() - 0.5) * 0.14 * strain : 0;
+          const shakeY = strain > 0.12 ? (Math.random() - 0.5) * 0.14 * strain : 0;
 
           // Smooth area-grab stretches a natural pocket of fabric/rope instead of a single sharp spike
           const grabRadius = grabbedIdx >= clothVertCount ? 1.1 : 1.75;
@@ -691,6 +744,8 @@ export default function SpandukCloth() {
           gp.ox = gp.x - (lastWorldX - gp.x) * 0.05;
           gp.oy = gp.y - (lastWorldY - gp.y) * 0.05;
         }
+      } else {
+        strain = Math.max(0, strain - 0.06);
       }
 
       // Fewer iterations during drag allows realistic stretchy give; tighter at rest for crisp tautness
@@ -769,7 +824,6 @@ export default function SpandukCloth() {
 
     return () => {
       cancelAnimationFrame(rafId);
-      window.clearTimeout(hihuuTimer);
       resetBannerRef.current = null;
       container.removeEventListener("pointerdown", onPointerDown);
       container.removeEventListener("pointermove", onPointerMove);

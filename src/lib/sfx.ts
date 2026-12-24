@@ -283,160 +283,66 @@ export function playRopeSnap() {
   thump(audio, 150, 42, 0.11, 0.14, 0.03);
 }
 
-let customHihuuCache: HTMLAudioElement | null | "missing" = null;
+let hihuuBuffer: AudioBuffer | null = null;
+let hihuuLoadPromise: Promise<AudioBuffer | null> | null = null;
 
-/**
- * Viral Indonesian "HI-HUUU!" meme sound easter egg.
- * Plays `/hihuu.mp3` if placed in `public/hihuu.mp3`; otherwise synthesizes
- * a cheeky two-syllable formant vocal "HI-HUUU!" via Web Audio API.
- */
-export function playHihuu() {
-  if (!enabled || typeof window === "undefined") return;
-  vibrate([10, 35, 16]);
-
-  if (customHihuuCache && customHihuuCache !== "missing") {
-    try {
-      customHihuuCache.currentTime = 0;
-      customHihuuCache.play().catch(() => synthesizeHihuu());
-      return;
-    } catch {
-      synthesizeHihuu();
-      return;
-    }
-  }
-
-  if (customHihuuCache === null) {
-    // Probe once for optional custom /hihuu.mp3; fall back immediately if absent
-    fetch("/hihuu.mp3", { method: "HEAD" })
-      .then((res) => {
-        if (res.ok) {
-          const el = new Audio("/hihuu.mp3");
-          el.volume = 0.85;
-          customHihuuCache = el;
-          el.play().catch(() => synthesizeHihuu());
-        } else {
-          customHihuuCache = "missing";
-          synthesizeHihuu();
-        }
-      })
-      .catch(() => {
-        customHihuuCache = "missing";
-        synthesizeHihuu();
-      });
-    return;
-  }
-
-  synthesizeHihuu();
-}
-
-function synthesizeHihuu() {
+/** Preload & decode `/hihuu.mp3` into the shared Web Audio context for zero-latency mobile-safe playback */
+export function preloadHihuu() {
+  if (typeof window === "undefined" || hihuuBuffer || hihuuLoadPromise) return;
   const audio = getContext();
   if (!audio) return;
 
-  const t0 = audio.currentTime + 0.02;
+  hihuuLoadPromise = fetch("/hihuu.mp3")
+    .then((res) => (res.ok ? res.arrayBuffer() : null))
+    .then((arr) => (arr ? audio.decodeAudioData(arr) : null))
+    .then((decoded) => {
+      hihuuBuffer = decoded;
+      return decoded;
+    })
+    .catch(() => null);
+}
 
-  // Helper to synthesize a vocal syllable using sawtooth glottal source + 3 vowel formant filters
-  function vocalSyllable(opts: {
-    start: number;
-    dur: number;
-    pitchCurve: Array<[number, number]>;
-    formants: [number, number, number];
-    gainPeak: number;
-    vibrato?: boolean;
-  }) {
-    if (!audio) return;
-    const { start, dur, pitchCurve, formants, gainPeak, vibrato } = opts;
+/**
+ * Play the uploaded viral "HIHUU" sound (`/hihuu.mp3`) via Web Audio API
+ * (auto-works on iOS Safari & Android Chrome once AudioContext is unlocked on grab).
+ */
+export function playHihuu(delaySec = 0) {
+  if (!enabled || typeof window === "undefined") return;
+  vibrate([10, 35, 16]);
 
-    // Breathy /h/ onset aspiration
-    const breathSrc = audio.createBufferSource();
-    breathSrc.buffer = getNoiseBuffer(audio);
-    const breathFilter = audio.createBiquadFilter();
-    breathFilter.type = "bandpass";
-    breathFilter.frequency.setValueAtTime(formants[1] * 0.9, start);
-    breathFilter.Q.setValueAtTime(1.8, start);
-    const breathGain = audio.createGain();
-    breathGain.gain.setValueAtTime(0.0001, start);
-    breathGain.gain.linearRampToValueAtTime(gainPeak * 0.35, start + 0.018);
-    breathGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.065);
-    breathSrc.connect(breathFilter);
-    breathFilter.connect(breathGain);
-    breathGain.connect(audio.destination);
-    breathSrc.start(start);
-    breathSrc.stop(start + 0.08);
-
-    // Glottal voice oscillator
-    const osc = audio.createOscillator();
-    osc.type = "sawtooth";
-    osc.frequency.setValueAtTime(pitchCurve[0][1], start);
-    for (let i = 1; i < pitchCurve.length; i++) {
-      osc.frequency.exponentialRampToValueAtTime(pitchCurve[i][1], start + pitchCurve[i][0] * dur);
-    }
-
-    if (vibrato) {
-      const lfo = audio.createOscillator();
-      const lfoGain = audio.createGain();
-      lfo.frequency.setValueAtTime(9.5, start);
-      lfoGain.gain.setValueAtTime(18, start);
-      lfo.connect(lfoGain);
-      lfoGain.connect(osc.frequency);
-      lfo.start(start + 0.05);
-      lfo.stop(start + dur + 0.03);
-    }
-
-    const masterGain = audio.createGain();
-    masterGain.gain.setValueAtTime(0.0001, start);
-    masterGain.gain.linearRampToValueAtTime(gainPeak, start + 0.028);
-    masterGain.gain.setValueAtTime(gainPeak * 0.92, start + dur * 0.72);
-    masterGain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
-
-    // Parallel 3-formant vocal tract resonators
-    const qVals = [5.5, 7.5, 9.0];
-    const weights = [1.0, 0.75, 0.32];
-    for (let i = 0; i < 3; i++) {
-      const f = audio.createBiquadFilter();
-      f.type = "bandpass";
-      f.frequency.setValueAtTime(formants[i], start);
-      f.Q.setValueAtTime(qVals[i], start);
-
-      const g = audio.createGain();
-      g.gain.setValueAtTime(weights[i], start);
-
-      osc.connect(f);
-      f.connect(g);
-      g.connect(masterGain);
-    }
-
-    masterGain.connect(audio.destination);
-    osc.start(start);
-    osc.stop(start + dur + 0.03);
+  const audio = getContext();
+  if (audio && hihuuBuffer) {
+    const src = audio.createBufferSource();
+    src.buffer = hihuuBuffer;
+    const gain = audio.createGain();
+    gain.gain.setValueAtTime(0.95, audio.currentTime + delaySec);
+    src.connect(gain);
+    gain.connect(audio.destination);
+    src.start(audio.currentTime + delaySec);
+    return;
   }
 
-  // Syllable 1: Quick cheeky high "HI-" [i] vowel
-  vocalSyllable({
-    start: t0,
-    dur: 0.13,
-    pitchCurve: [
-      [0, 390],
-      [0.45, 510],
-      [1.0, 470],
-    ],
-    formants: [320, 2350, 3050],
-    gainPeak: 0.24,
-  });
-
-  // Syllable 2: Playful soaring & dipping "-HUUU!" [u] vowel
-  vocalSyllable({
-    start: t0 + 0.125,
-    dur: 0.44,
-    pitchCurve: [
-      [0, 460],
-      [0.24, 720],
-      [0.58, 660],
-      [0.85, 540],
-      [1.0, 430],
-    ],
-    formants: [360, 860, 2450],
-    gainPeak: 0.28,
-    vibrato: true,
-  });
+  // Trigger decode if not ready yet, and fall back to HTMLAudioElement immediately
+  preloadHihuu();
+  if (hihuuLoadPromise && audio) {
+    hihuuLoadPromise.then((decoded) => {
+      if (decoded) {
+        const src = audio.createBufferSource();
+        src.buffer = decoded;
+        const gain = audio.createGain();
+        gain.gain.setValueAtTime(0.95, audio.currentTime);
+        src.connect(gain);
+        gain.connect(audio.destination);
+        src.start(audio.currentTime);
+      } else {
+        const fallback = new Audio("/hihuu.mp3");
+        fallback.volume = 0.95;
+        fallback.play().catch(() => {});
+      }
+    });
+  } else {
+    const fallback = new Audio("/hihuu.mp3");
+    fallback.volume = 0.95;
+    fallback.play().catch(() => {});
+  }
 }
