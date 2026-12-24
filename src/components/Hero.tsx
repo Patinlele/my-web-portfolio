@@ -29,7 +29,7 @@ export default function Hero() {
         </h1>
 
         <div
-          className="mt-6"
+          className="mt-6 flex flex-col items-start gap-4"
           style={{
             animation: "word-up 0.7s cubic-bezier(0.165, 0.84, 0.44, 1) 0.48s both",
           }}
@@ -43,6 +43,26 @@ export default function Hero() {
             </span>
             <span>{t.hero.aboutLink}</span>
           </Link>
+
+          <a
+            href="/resume.pdf"
+            download="Muhammad-Faathin-Naufal-Resume.pdf"
+            className="pill-solid btn-glow inline-flex items-center gap-2.5 text-sm"
+          >
+            <svg
+              viewBox="0 0 20 20"
+              className="size-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M10 3.5v9.5m0 0l-3.5-3.5m3.5 3.5l3.5-3.5M4 15.5h12" />
+            </svg>
+            <span>{t.hero.downloadResume}</span>
+          </a>
         </div>
       </div>
     </section>

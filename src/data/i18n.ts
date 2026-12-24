@@ -29,6 +29,7 @@ export const dictionary = {
         "stories.",
       ],
       aboutLink: "About Muhammad Faathin Naufal",
+      downloadResume: "Download Resume",
     },
     gallery: {
       prev: "Previous work",
@@ -238,6 +239,7 @@ export const dictionary = {
         "visual.",
       ],
       aboutLink: "Tentang Muhammad Faathin Naufal",
+      downloadResume: "Unduh Resume",
     },
     gallery: {
       prev: "Karya sebelumnya",

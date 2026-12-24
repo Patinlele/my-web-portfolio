@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { useSite } from "./SiteProvider";
-import { playClick, playWoosh } from "@/lib/sfx";
+import { playClick, playHihuu, playRopeSnap, playWoosh } from "@/lib/sfx";
 
 // Exact 16:9 ratio matching /spanduk-pecel-lele.jpg
 const SEG_X = 40;
@@ -57,6 +57,7 @@ type Constraint = {
   b: number;
   rest: number;
   stiffness: number;
+  isCornerLink?: boolean;
 };
 
 type RopeChain = {
@@ -163,7 +164,19 @@ function updateDynamicRopeGeo(
 export default function SpandukCloth() {
   const { lang } = useSite();
   const mountRef = useRef<HTMLDivElement>(null);
+  const resetBannerRef = useRef<(() => void) | null>(null);
   const [grabbing, setGrabbing] = useState(false);
+  const [snapped, setSnapped] = useState(false);
+  const [hihuuKey, setHihuuKey] = useState(0);
+
+  const replayHihuu = useCallback(() => {
+    setHihuuKey((k) => k + 1);
+    playHihuu();
+  }, []);
+
+  const handleRehang = useCallback(() => {
+    resetBannerRef.current?.();
+  }, []);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -315,6 +328,7 @@ export default function SpandukCloth() {
           b: nodeIndices[s + 1],
           rest: segRest,
           stiffness: 0.72, // Flexible elastic rope stretch!
+          isCornerLink: s === nodeIndices.length - 2,
         });
       }
 
@@ -367,7 +381,65 @@ export default function SpandukCloth() {
     let grabbedY = 0;
     let lastWorldX = 0;
     let lastWorldY = 0;
+    let isTouchGrab = false;
+    let isSnapped = false;
+    let hihuuTimer = 0;
     let inView = true;
+
+    function triggerSnap(pullDirX: number, pullDirY: number) {
+      if (isSnapped) return;
+      isSnapped = true;
+      grabbedIdx = -1;
+      isTouchGrab = false;
+      setGrabbing(false);
+      setSnapped(true);
+      setHihuuKey((k) => k + 1);
+
+      playRopeSnap();
+      window.clearTimeout(hihuuTimer);
+      hihuuTimer = window.setTimeout(() => {
+        playHihuu();
+      }, 170);
+
+      // Give the cloth a dramatic downward + flutter impulse as all 4 ropes tear loose
+      for (let i = 0; i < clothVertCount; i++) {
+        const p = particles[i];
+        const edgeJitter = (Math.random() - 0.5) * 0.04;
+        p.ox = p.x - pullDirX * 0.035 - edgeJitter;
+        p.oy = p.y + 0.065 + Math.abs(pullDirY) * 0.025;
+        p.oz = p.z - (0.04 + (p.ry / CLOTH_H) * 0.05);
+      }
+
+      // Whip the 4 severed rope tails back toward their wall anchors
+      for (const rope of ropes) {
+        for (let s = 1; s < rope.nodeIndices.length - 1; s++) {
+          const rp = particles[rope.nodeIndices[s]];
+          rp.ox = rp.x - Math.sign(rope.anchorX) * 0.14;
+          rp.oy = rp.y + 0.04;
+        }
+      }
+    }
+
+    function resetBanner() {
+      window.clearTimeout(hihuuTimer);
+      isSnapped = false;
+      grabbedIdx = -1;
+      isTouchGrab = false;
+      setGrabbing(false);
+      setSnapped(false);
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.x = p.rx;
+        p.y = p.ry + (i < clothVertCount ? 0.55 : 0);
+        p.z = 0;
+        p.ox = p.x;
+        p.oy = p.y;
+        p.oz = 0;
+      }
+      playWoosh(18);
+    }
+    resetBannerRef.current = resetBanner;
 
     function getWorldPoint(clientX: number, clientY: number): THREE.Vector3 | null {
       if (!container) return null;
@@ -379,33 +451,9 @@ export default function SpandukCloth() {
       return ok ? hitPoint : null;
     }
 
-    function onPointerDown(e: PointerEvent) {
-      if (e.pointerType === "mouse" && e.button !== 0) return;
-      const pt = getWorldPoint(e.clientX, e.clientY);
-      if (!pt) return;
-
-      // On touch screens, never hijack pointer capture so vertical page scrolling stays 100% smooth!
-      // Instead, tapping the banner sends a satisfying physical ripple poke across the cloth.
-      if (e.pointerType === "touch") {
-        const pokeRadius = 2.0;
-        let hitCloth = false;
-        for (let i = 0; i < particles.length; i++) {
-          const p = particles[i];
-          if (p.pinned) continue;
-          const dist = Math.hypot(p.x - pt.x, p.y - pt.y);
-          if (dist < pokeRadius) {
-            hitCloth = true;
-            const falloff = 1 - dist / pokeRadius;
-            p.z -= 0.32 * falloff;
-          }
-        }
-        if (hitCloth) playClick();
-        return;
-      }
-
-      // Desktop mouse/pen: grab & stretch cloth or any of the 4 flexible ropes
+    function findGrabParticle(pt: THREE.Vector3, maxRadius: number): number {
       let bestIdx = -1;
-      let bestDist = 1.15;
+      let bestDist = maxRadius;
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
         if (p.pinned) continue;
@@ -415,33 +463,48 @@ export default function SpandukCloth() {
           bestIdx = i;
         }
       }
+      return bestIdx;
+    }
 
-      if (bestIdx !== -1) {
-        grabbedIdx = bestIdx;
-        grabbedX = pt.x;
-        grabbedY = pt.y;
-        lastWorldX = pt.x;
-        lastWorldY = pt.y;
-        container!.setPointerCapture(e.pointerId);
-        setGrabbing(true);
-        playClick();
+    function startGrab(pt: THREE.Vector3, bestIdx: number, touch: boolean) {
+      grabbedIdx = bestIdx;
+      grabbedX = pt.x;
+      grabbedY = pt.y;
+      lastWorldX = pt.x;
+      lastWorldY = pt.y;
+      isTouchGrab = touch;
+      setGrabbing(true);
+      playClick();
 
-        // Tactile ripple impulse on click
-        const pokeRadius = 1.6;
-        for (let i = 0; i < particles.length; i++) {
-          const p = particles[i];
-          if (p.pinned) continue;
-          const dist = Math.hypot(p.x - pt.x, p.y - pt.y);
-          if (dist < pokeRadius) {
-            const falloff = 1 - dist / pokeRadius;
-            p.z -= 0.18 * falloff;
-          }
+      // Tactile ripple impulse on grab
+      const pokeRadius = 1.6;
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        if (p.pinned) continue;
+        const dist = Math.hypot(p.x - pt.x, p.y - pt.y);
+        if (dist < pokeRadius) {
+          const falloff = 1 - dist / pokeRadius;
+          p.z -= 0.18 * falloff;
         }
       }
     }
 
+    // Mouse / Pen pointer events (touch is handled cleanly via native touch* listeners below)
+    function onPointerDown(e: PointerEvent) {
+      if (isSnapped || e.pointerType === "touch") return;
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      const pt = getWorldPoint(e.clientX, e.clientY);
+      if (!pt) return;
+
+      const bestIdx = findGrabParticle(pt, 1.15);
+      if (bestIdx !== -1) {
+        startGrab(pt, bestIdx, false);
+        container!.setPointerCapture(e.pointerId);
+      }
+    }
+
     function onPointerMove(e: PointerEvent) {
-      if (grabbedIdx === -1) return;
+      if (grabbedIdx === -1 || isTouchGrab || e.pointerType === "touch") return;
       const pt = getWorldPoint(e.clientX, e.clientY);
       if (!pt) return;
 
@@ -452,6 +515,7 @@ export default function SpandukCloth() {
     }
 
     function onPointerUp(e: PointerEvent) {
+      if (e.pointerType === "touch") return;
       if (grabbedIdx !== -1) {
         grabbedIdx = -1;
         setGrabbing(false);
@@ -462,10 +526,51 @@ export default function SpandukCloth() {
       }
     }
 
+    // Mobile Touch Events: touching directly on the cloth or ropes grabs & pulls in ALL directions,
+    // while touching empty whitespace outside the banner still scrolls the page smoothly!
+    function onTouchStart(e: TouchEvent) {
+      if (isSnapped || e.touches.length !== 1) return;
+      const touch = e.touches[0];
+      const pt = getWorldPoint(touch.clientX, touch.clientY);
+      if (!pt) return;
+
+      const bestIdx = findGrabParticle(pt, 1.25);
+      if (bestIdx !== -1) {
+        startGrab(pt, bestIdx, true);
+      }
+    }
+
+    function onTouchMove(e: TouchEvent) {
+      if (grabbedIdx === -1 || !isTouchGrab || e.touches.length !== 1) return;
+      // Prevent vertical page scroll ONLY while actively pulling the cloth/rope!
+      e.preventDefault();
+      const touch = e.touches[0];
+      const pt = getWorldPoint(touch.clientX, touch.clientY);
+      if (!pt) return;
+
+      lastWorldX = pt.x;
+      lastWorldY = pt.y;
+      grabbedX = pt.x;
+      grabbedY = pt.y;
+    }
+
+    function onTouchEnd() {
+      if (grabbedIdx !== -1 && isTouchGrab) {
+        grabbedIdx = -1;
+        isTouchGrab = false;
+        setGrabbing(false);
+        playWoosh(20);
+      }
+    }
+
     container.addEventListener("pointerdown", onPointerDown);
     container.addEventListener("pointermove", onPointerMove, { passive: true });
     container.addEventListener("pointerup", onPointerUp);
     container.addEventListener("pointercancel", onPointerUp);
+    container.addEventListener("touchstart", onTouchStart, { passive: true });
+    container.addEventListener("touchmove", onTouchMove, { passive: false });
+    container.addEventListener("touchend", onTouchEnd, { passive: true });
+    container.addEventListener("touchcancel", onTouchEnd, { passive: true });
 
     function onResize() {
       if (!container) return;
@@ -498,83 +603,103 @@ export default function SpandukCloth() {
 
     function stepPhysics() {
       time += 0.011;
-      const isDragging = grabbedIdx !== -1;
+      const isDragging = grabbedIdx !== -1 && !isSnapped;
 
       // Soften elastic restoring tension while actively dragging so BOTH cloth & ropes stretch dramatically!
-      const clothRestore = isDragging ? 0.0045 : 0.017;
-      const cornerRestore = isDragging ? 0.012 : 0.065;
-      const ropeRestore = isDragging ? 0.003 : 0.014;
+      const clothRestore = isSnapped ? 0 : isDragging ? 0.0045 : 0.017;
+      const cornerRestore = isSnapped ? 0 : isDragging ? 0.012 : 0.065;
+      const ropeRestore = isSnapped ? 0.022 : isDragging ? 0.003 : 0.014;
 
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
         if (p.pinned) continue;
 
-        const vx = (p.x - p.ox) * DAMPING;
-        const vy = (p.y - p.oy) * DAMPING;
-        const vz = (p.z - p.oz) * DAMPING;
+        const isRopeNode = i >= clothVertCount;
+        const damp = isSnapped && !isRopeNode ? 0.985 : DAMPING;
+
+        const vx = (p.x - p.ox) * damp;
+        const vy = (p.y - p.oy) * damp;
+        const vz = (p.z - p.oz) * damp;
 
         p.ox = p.x;
         p.oy = p.y;
         p.oz = p.z;
 
-        const isRopeNode = i >= clothVertCount;
-
-        // Subtle calm evening breeze
+        // Subtle calm evening breeze (or flutter while plummeting!)
         const gentleWave = isRopeNode
           ? Math.sin(p.rx * 0.4 + time * 1.1) * 0.0006
-          : Math.sin(p.rx * 0.55 + time * 1.25) * Math.cos(p.ry * 0.5 + time * 0.8) * 0.0014 +
-            Math.sin(p.rx * 1.1 - time * 1.65) * 0.0006;
+          : isSnapped
+            ? Math.sin(p.rx * 0.9 + time * 5.2) * 0.0045
+            : Math.sin(p.rx * 0.55 + time * 1.25) * Math.cos(p.ry * 0.5 + time * 0.8) * 0.0014 +
+              Math.sin(p.rx * 1.1 - time * 1.65) * 0.0006;
 
         const k = isRopeNode ? ropeRestore : p.isCorner ? cornerRestore : clothRestore;
         const restoreX = (p.rx - p.x) * k;
         const restoreY = (p.ry - p.y) * k;
         const restoreZ = -p.z * (k * 0.55);
+        const grav = isSnapped && !isRopeNode ? -0.0135 : isSnapped && isRopeNode ? -0.0045 : GRAVITY;
 
         p.x += vx + restoreX;
-        p.y += vy + GRAVITY + restoreY;
+        p.y += vy + grav + restoreY;
         p.z += vz + gentleWave + restoreZ;
       }
 
-      // Apply generous, stretchy Gaussian grab pull around the grabbed point!
+      // Apply generous, stretchy Gaussian grab pull around the grabbed point + snap detection!
       if (isDragging) {
         const gp = particles[grabbedIdx];
-        const pullDx = Math.max(-3.0, Math.min(3.0, grabbedX - gp.rx));
-        const pullDy = Math.max(-2.3, Math.min(2.3, grabbedY - gp.ry));
-        const targetX = gp.rx + pullDx * 0.92;
-        const targetY = gp.ry + pullDy * 0.92;
-        const pullMag = Math.hypot(pullDx, pullDy);
-        const targetZ = Math.min(1.45, 0.45 + pullMag * 0.35);
+        const rawDx = grabbedX - gp.rx;
+        const rawDy = grabbedY - gp.ry;
+        const rawPullMag = Math.hypot(rawDx, rawDy);
+        const snapThreshold = isTouchGrab ? 2.55 : 3.25;
 
-        // Smooth area-grab stretches a natural pocket of fabric/rope instead of a single sharp spike
-        const grabRadius = grabbedIdx >= clothVertCount ? 1.1 : 1.75;
-        for (let i = 0; i < particles.length; i++) {
-          const p = particles[i];
-          if (p.pinned) continue;
-          const d = Math.hypot(p.rx - gp.rx, p.ry - gp.ry);
-          if (d < grabRadius) {
-            const influence = Math.pow(1 - d / grabRadius, 1.4);
-            const desiredX = p.rx + (targetX - gp.rx) * influence;
-            const desiredY = p.ry + (targetY - gp.ry) * influence;
-            const desiredZ = targetZ * influence;
-            p.x += (desiredX - p.x) * (0.38 * influence + 0.12);
-            p.y += (desiredY - p.y) * (0.38 * influence + 0.12);
-            p.z += (desiredZ - p.z) * (0.35 * influence + 0.1);
+        if (rawPullMag >= snapThreshold) {
+          triggerSnap(rawDx / Math.max(rawPullMag, 0.01), rawDy / Math.max(rawPullMag, 0.01));
+        } else {
+          const pullDx = Math.max(-3.6, Math.min(3.6, rawDx));
+          const pullDy = Math.max(-2.9, Math.min(2.9, rawDy));
+          const targetX = gp.rx + pullDx * 0.92;
+          const targetY = gp.ry + pullDy * 0.92;
+          const pullMag = Math.hypot(pullDx, pullDy);
+          const targetZ = Math.min(1.55, 0.45 + pullMag * 0.35);
+
+          // High-tension micro-tremor right before the ropes snap!
+          const tension = Math.max(0, (rawPullMag - snapThreshold * 0.62) / (snapThreshold * 0.38));
+          const shakeX = tension > 0 ? (Math.random() - 0.5) * 0.11 * tension : 0;
+          const shakeY = tension > 0 ? (Math.random() - 0.5) * 0.11 * tension : 0;
+
+          // Smooth area-grab stretches a natural pocket of fabric/rope instead of a single sharp spike
+          const grabRadius = grabbedIdx >= clothVertCount ? 1.1 : 1.75;
+          for (let i = 0; i < particles.length; i++) {
+            const p = particles[i];
+            if (p.pinned) continue;
+            const d = Math.hypot(p.rx - gp.rx, p.ry - gp.ry);
+            if (d < grabRadius) {
+              const influence = Math.pow(1 - d / grabRadius, 1.4);
+              const desiredX = p.rx + (targetX - gp.rx) * influence + shakeX * influence;
+              const desiredY = p.ry + (targetY - gp.ry) * influence + shakeY * influence;
+              const desiredZ = targetZ * influence;
+              p.x += (desiredX - p.x) * (0.38 * influence + 0.12);
+              p.y += (desiredY - p.y) * (0.38 * influence + 0.12);
+              p.z += (desiredZ - p.z) * (0.35 * influence + 0.1);
+            }
           }
-        }
 
-        // Pin exact center vertex tightly to cursor target
-        gp.x += (targetX - gp.x) * 0.65;
-        gp.y += (targetY - gp.y) * 0.65;
-        gp.z += (targetZ - gp.z) * 0.55;
-        gp.ox = gp.x - (lastWorldX - gp.x) * 0.05;
-        gp.oy = gp.y - (lastWorldY - gp.y) * 0.05;
+          // Pin exact center vertex tightly to cursor target
+          gp.x += (targetX + shakeX - gp.x) * 0.65;
+          gp.y += (targetY + shakeY - gp.y) * 0.65;
+          gp.z += (targetZ - gp.z) * 0.55;
+          gp.ox = gp.x - (lastWorldX - gp.x) * 0.05;
+          gp.oy = gp.y - (lastWorldY - gp.y) * 0.05;
+        }
       }
 
       // Fewer iterations during drag allows realistic stretchy give; tighter at rest for crisp tautness
-      const passes = isDragging ? 4 : 7;
+      const passes = isSnapped ? 3 : isDragging ? 4 : 7;
       for (let iter = 0; iter < passes; iter++) {
         for (let i = 0; i < constraints.length; i++) {
           const c = constraints[i];
+          if (isSnapped && c.isCornerLink) continue; // Ropes severed from cloth!
+
           const a = particles[c.a];
           const b = particles[c.b];
 
@@ -617,7 +742,15 @@ export default function SpandukCloth() {
 
       // Update all 4 flexible 3D rope meshes & corner knots in real time!
       for (const rope of ropes) {
-        updateDynamicRopeGeo(rope.geo, particles, rope.nodeIndices, 0.028);
+        // When snapped, stop drawing the final link to the falling cloth corner so the torn rope dangles from the wall!
+        const activeNodes = isSnapped ? rope.nodeIndices.slice(0, -1) : rope.nodeIndices;
+        if (isSnapped) {
+          // Pad last ring onto the severed rope tip so the dynamic cylinder stays clean
+          const padded = [...activeNodes, activeNodes[activeNodes.length - 1]];
+          updateDynamicRopeGeo(rope.geo, particles, padded, 0.028);
+        } else {
+          updateDynamicRopeGeo(rope.geo, particles, rope.nodeIndices, 0.028);
+        }
         const cp = particles[rope.cornerIdx];
         rope.knot.position.set(cp.x, cp.y, cp.z + 0.012);
         rope.knot.rotation.y = cp.x < 0 ? 0.35 : -0.35;
@@ -636,10 +769,16 @@ export default function SpandukCloth() {
 
     return () => {
       cancelAnimationFrame(rafId);
+      window.clearTimeout(hihuuTimer);
+      resetBannerRef.current = null;
       container.removeEventListener("pointerdown", onPointerDown);
       container.removeEventListener("pointermove", onPointerMove);
       container.removeEventListener("pointerup", onPointerUp);
       container.removeEventListener("pointercancel", onPointerUp);
+      container.removeEventListener("touchstart", onTouchStart);
+      container.removeEventListener("touchmove", onTouchMove);
+      container.removeEventListener("touchend", onTouchEnd);
+      container.removeEventListener("touchcancel", onTouchEnd);
       ro.disconnect();
       io.disconnect();
       geometry.dispose();
@@ -659,17 +798,78 @@ export default function SpandukCloth() {
 
   return (
     <div className="relative w-full overflow-visible">
-      <div
-        ref={mountRef}
-        className={`relative h-[clamp(16rem,62vw,34rem)] w-full touch-pan-y select-none md:h-[clamp(24rem,calc(100svh-120px),52rem)] ${
-          grabbing ? "cursor-grabbing" : "cursor-pointer"
-        }`}
-        aria-label="Interactive 3D Pecel Lele cloth banner with flexible corner ropes"
-      />
+      <div className="relative h-[clamp(16rem,62vw,34rem)] w-full md:h-[clamp(24rem,calc(100svh-120px),52rem)]">
+        {/* Easter Egg revealed behind the torn spanduk! */}
+        {snapped && (
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center px-4 text-center">
+            <button
+              type="button"
+              data-no-sfx
+              onClick={replayHihuu}
+              className="group cursor-pointer select-none focus:outline-none"
+              aria-label="Play HIHUU sound again"
+            >
+              <div
+                key={hihuuKey}
+                className="flex items-center justify-center gap-1 text-[clamp(3.6rem,13vw,9.5rem)] font-black leading-none tracking-[-0.04em] text-fg drop-shadow-[0_10px_28px_rgba(20,7,0,0.16)] transition-transform duration-200 group-active:scale-95"
+              >
+                {"HIHUU".split("").map((ch, idx) => (
+                  <span
+                    key={`${hihuuKey}-${idx}`}
+                    className="hihuu-letter"
+                    style={{
+                      animationDelay: `${idx * 65}ms, ${620 + idx * 90}ms`,
+                      color:
+                        idx === 0
+                          ? "#e63946"
+                          : idx === 1
+                            ? "#f77f00"
+                            : idx === 2
+                              ? "#2a9d8f"
+                              : idx === 3
+                                ? "#2563eb"
+                                : "#9333ea",
+                    }}
+                  >
+                    {ch}
+                  </span>
+                ))}
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleRehang}
+              className="btn-glow mt-5 inline-flex cursor-pointer items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-xs font-medium text-fg shadow-sm transition-transform duration-300 hover:scale-105"
+            >
+              <span>↺</span>
+              <span>
+                {lang === "id" ? "Pasang lagi spanduknya" : "Re-hang the banner"}
+              </span>
+            </button>
+          </div>
+        )}
+
+        <div
+          ref={mountRef}
+          className={`relative z-20 h-full w-full touch-pan-y select-none ${
+            snapped
+              ? "pointer-events-none"
+              : grabbing
+                ? "cursor-grabbing"
+                : "cursor-pointer"
+          }`}
+          aria-label="Interactive 3D Pecel Lele cloth banner with flexible corner ropes"
+        />
+      </div>
       <p className="mt-1 text-center text-xs text-muted md:-mt-4">
-        {lang === "id"
-          ? "Klik & tarik kain atau talinya"
-          : "Click & pull the cloth or ropes"}
+        {snapped
+          ? lang === "id"
+            ? "Yah putus! Klik HIHUU buat denger lagi"
+            : "Oops it snapped! Click HIHUU to replay"
+          : lang === "id"
+            ? "Tarik kain atau talinya (jangan kekencengan 👀)"
+            : "Pull the cloth or ropes (don't pull too hard 👀)"}
       </p>
     </div>
   );
