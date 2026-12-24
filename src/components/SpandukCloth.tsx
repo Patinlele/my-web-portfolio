@@ -894,7 +894,7 @@ export default function SpandukCloth() {
             <button
               type="button"
               onClick={handleRehang}
-              className="btn-glow mt-5 inline-flex cursor-pointer items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-xs font-medium text-fg shadow-sm transition-transform duration-300 hover:scale-105"
+              className="btn-glow mt-5 inline-flex cursor-pointer items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-xs font-medium text-fg shadow-sm hover:scale-105"
             >
               <span>↺</span>
               <span>

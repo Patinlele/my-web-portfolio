@@ -56,14 +56,14 @@ export default function CookieConsent() {
           <button
             type="button"
             onClick={() => decide("declined")}
-            className="flex h-10 cursor-pointer items-center rounded-full border border-line px-4 text-xs font-medium text-muted transition-colors hover:text-fg"
+            className="btn-glow flex h-10 cursor-pointer items-center rounded-full border border-line px-4 text-xs font-medium text-muted hover:text-fg"
           >
             {t.cookie.decline}
           </button>
           <button
             type="button"
             onClick={() => decide("accepted")}
-            className="h-10 cursor-pointer rounded-full bg-solid-bg px-5 text-xs font-medium text-solid-fg transition-opacity hover:opacity-85"
+            className="pill-solid h-10 px-5 text-xs"
           >
             {t.cookie.accept}
           </button>

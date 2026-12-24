@@ -874,7 +874,7 @@ export default function Playground() {
                 aria-label={t.playground.expand}
                 title={t.playground.expand}
                 style={{ position: "absolute", top: "16px", right: "16px" }}
-                className="btn-glow z-30 flex size-11 cursor-pointer items-center justify-center rounded-full bg-white text-[#140700] shadow-lg transition-transform duration-300 hover:scale-105"
+                className="btn-glow z-30 flex size-11 cursor-pointer items-center justify-center rounded-full bg-white text-[#140700] shadow-lg hover:scale-105"
               >
                 <svg
                   viewBox="0 0 20 20"
@@ -909,7 +909,7 @@ export default function Playground() {
                 onClick={() => zoomToTarget(stateRef.current.targetZoom / 1.25)}
                 aria-label={t.playground.zoomOut}
                 title={t.playground.zoomOut}
-                className="flex size-7 cursor-pointer items-center justify-center rounded-full text-sm transition-colors hover:bg-white/15"
+                className="btn-glow flex size-7 cursor-pointer items-center justify-center rounded-full text-sm hover:bg-white/15"
               >
                 −
               </button>
@@ -918,7 +918,7 @@ export default function Playground() {
                 onClick={() => zoomToTarget(1)}
                 aria-label={t.playground.resetZoom}
                 title={t.playground.resetZoom}
-                className="min-w-[3.1rem] cursor-pointer rounded-full px-1.5 py-1 text-center font-mono text-[11px] tabular-nums transition-colors hover:bg-white/15"
+                className="btn-glow min-w-[3.1rem] cursor-pointer rounded-full px-1.5 py-1 text-center font-mono text-[11px] tabular-nums hover:bg-white/15"
               >
                 {zoomPercent}%
               </button>
@@ -927,7 +927,7 @@ export default function Playground() {
                 onClick={() => zoomToTarget(stateRef.current.targetZoom * 1.25)}
                 aria-label={t.playground.zoomIn}
                 title={t.playground.zoomIn}
-                className="flex size-7 cursor-pointer items-center justify-center rounded-full text-sm transition-colors hover:bg-white/15"
+                className="btn-glow flex size-7 cursor-pointer items-center justify-center rounded-full text-sm hover:bg-white/15"
               >
                 +
               </button>
@@ -944,7 +944,7 @@ export default function Playground() {
           onClick={closeExpand}
           aria-label={t.playground.collapse}
           style={{ position: "fixed", top: "20px", right: "24px", zIndex: 65 }}
-          className="btn-glow flex h-11 cursor-pointer items-center gap-2 rounded-full bg-white px-5 text-sm font-medium text-[#140700] shadow-2xl transition-transform duration-300 hover:scale-105"
+          className="btn-glow flex h-11 cursor-pointer items-center gap-2 rounded-full bg-white px-5 text-sm font-medium text-[#140700] shadow-2xl hover:scale-105"
         >
           <svg
             viewBox="0 0 20 20"
@@ -1002,7 +1002,7 @@ export default function Playground() {
                   type="button"
                   onClick={closeTileDetail}
                   aria-label={t.playground.close}
-                  className="flex size-10 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/30 text-lg text-white backdrop-blur-md transition-colors hover:bg-white hover:text-black"
+                  className="btn-glow flex size-10 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/30 text-lg text-white backdrop-blur-md hover:bg-white hover:text-black"
                 >
                   ×
                 </button>

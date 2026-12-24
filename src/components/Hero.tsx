@@ -47,7 +47,7 @@ export default function Hero() {
           <a
             href="/resume.pdf"
             download="Muhammad-Faathin-Naufal-Resume.pdf"
-            className="pill-solid btn-glow inline-flex items-center gap-2.5 text-sm"
+            className="pill-solid inline-flex items-center gap-2.5 text-sm"
           >
             <svg
               viewBox="0 0 20 20"

@@ -473,7 +473,7 @@ export default function Gallery() {
                   type="button"
                   onClick={closeCard}
                   aria-label={t.gallery.close}
-                  className="flex size-10 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/30 text-lg text-white backdrop-blur-md transition-colors hover:bg-white hover:text-black"
+                  className="btn-glow flex size-10 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/30 text-lg text-white backdrop-blur-md hover:bg-white hover:text-black"
                 >
                   ×
                 </button>

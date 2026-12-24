@@ -81,7 +81,7 @@ export default function Navbar() {
               aria-label={frosted ? t.nav.frostOn : t.nav.frostOff}
               title={frosted ? t.nav.frostOn : t.nav.frostOff}
               onClick={toggleFrost}
-              className={`btn-glow relative flex h-5 w-9 cursor-pointer items-center rounded-full border p-0.5 transition-colors duration-300 ${
+              className={`btn-glow relative flex h-5 w-9 cursor-pointer items-center rounded-full border p-0.5 ${
                 menuOpen
                   ? "border-white/25 bg-white/10"
                   : frosted
@@ -109,7 +109,7 @@ export default function Navbar() {
               aria-label={soundOn ? "Mute SFX" : "Enable SFX"}
               title={soundOn ? "SFX On" : "SFX Muted"}
               onClick={toggleSound}
-              className={`btn-glow flex size-7 cursor-pointer items-center justify-center rounded-full border transition-colors ${
+              className={`btn-glow flex size-7 cursor-pointer items-center justify-center rounded-full border ${
                 menuOpen
                   ? "border-white/20 text-white/80 hover:text-white"
                   : soundOn
@@ -149,7 +149,7 @@ export default function Navbar() {
                     data-no-sfx
                     aria-pressed={active}
                     onClick={() => setLang(code)}
-                    className={`btn-glow cursor-pointer rounded-full px-2.5 py-0.5 uppercase transition-colors ${
+                    className={`btn-glow cursor-pointer rounded-full px-2.5 py-0.5 uppercase ${
                       active
                         ? menuOpen
                           ? "bg-white text-[#111111]"

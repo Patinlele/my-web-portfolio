@@ -162,18 +162,40 @@ export function SiteProvider({ children }: { children: ReactNode }) {
     });
   }
 
-  // Global cursor-tracked glow (--gx/--gy) & micro-SFX delegation for all interactive buttons/links/icons
+  // Global magnetic movement (--mx/--my), cursor-tracked glow (--gx/--gy) & micro-SFX for all buttons
   useEffect(() => {
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let lastHovered: Element | null = null;
+    let activeMagEl: HTMLElement | null = null;
+
+    function resetMagnetic() {
+      if (!activeMagEl) return;
+      activeMagEl.style.setProperty("--mx", "0px");
+      activeMagEl.style.setProperty("--my", "0px");
+      activeMagEl = null;
+    }
 
     function onPointerMove(event: PointerEvent) {
       if (event.pointerType !== "mouse") return;
       const target = event.target as HTMLElement | null;
       const glowTarget = target?.closest<HTMLElement>(".pill-solid, .shelf-btn, .btn-glow");
+
+      if (activeMagEl && activeMagEl !== glowTarget) {
+        resetMagnetic();
+      }
+
       if (glowTarget) {
         const rect = glowTarget.getBoundingClientRect();
         glowTarget.style.setProperty("--gx", `${(event.clientX - rect.left).toFixed(0)}px`);
         glowTarget.style.setProperty("--gy", `${(event.clientY - rect.top).toFixed(0)}px`);
+
+        if (!reducedMotion && !glowTarget.hasAttribute("disabled")) {
+          const dx = Math.max(-10, Math.min(10, (event.clientX - (rect.left + rect.width / 2)) * 0.18));
+          const dy = Math.max(-8, Math.min(8, (event.clientY - (rect.top + rect.height / 2)) * 0.24));
+          glowTarget.style.setProperty("--mx", `${dx.toFixed(1)}px`);
+          glowTarget.style.setProperty("--my", `${dy.toFixed(1)}px`);
+          activeMagEl = glowTarget;
+        }
       }
 
       const hoverable = target?.closest("button, a, [role='switch'], [tabindex='0']");
@@ -195,9 +217,14 @@ export function SiteProvider({ children }: { children: ReactNode }) {
 
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("pointerdown", onPointerDown, { passive: true });
+    document.addEventListener("pointerleave", resetMagnetic);
+    window.addEventListener("blur", resetMagnetic);
     return () => {
+      resetMagnetic();
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("pointerleave", resetMagnetic);
+      window.removeEventListener("blur", resetMagnetic);
     };
   }, []);
 

@@ -439,7 +439,7 @@ export default function AdminDashboard() {
               setTab(item.id);
               setEditorOpen(false);
             }}
-            className={`btn-glow cursor-pointer rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
+            className={`btn-glow cursor-pointer rounded-full border px-4 py-2 text-sm font-medium ${
               tab === item.id
                 ? "border-fg bg-solid-bg text-solid-fg"
                 : "border-line text-muted hover:text-fg"

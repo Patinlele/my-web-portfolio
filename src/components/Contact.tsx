@@ -110,7 +110,7 @@ export default function Contact() {
                     key={item}
                     type="button"
                     onClick={() => setTopicIdx(idx)}
-                    className={`btn-glow cursor-pointer rounded-full border px-3 py-0.5 text-sm font-medium transition-colors ${
+                    className={`btn-glow cursor-pointer rounded-full border px-3 py-0.5 text-sm font-medium ${
                       topicIdx === idx
                         ? "border-fg bg-solid-bg text-solid-fg"
                         : "border-line text-muted hover:border-fg/40 hover:text-fg"

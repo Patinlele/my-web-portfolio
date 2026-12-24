@@ -131,10 +131,44 @@ a, button, input, textarea, select {
 }
 
 @layer components {
-  /* === MAGNETIC SOLID PILL BUTTON WITH CURSOR GLOW & PRESS PULSE === */
-  .pill-solid {
+  /* === UNIFIED MAGNETIC + CURSOR GLOW ENGINE FOR ALL BUTTONS === */
+  .pill-solid,
+  .shelf-btn,
+  .btn-glow {
     position: relative;
     overflow: hidden;
+    translate: var(--mx, 0px) var(--my, 0px);
+    will-change: translate, transform;
+    transition:
+      translate 0.42s var(--ease-expo-out),
+      transform 0.32s var(--ease-expo-out),
+      background-color 0.35s var(--ease-standard),
+      border-color 0.3s var(--ease-standard),
+      color 0.3s var(--ease-standard),
+      box-shadow 0.35s var(--ease-expo-out),
+      opacity 0.25s ease;
+  }
+
+  .pill-solid::before,
+  .shelf-btn::before,
+  .btn-glow::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.28s ease;
+  }
+
+  .pill-solid:hover::before,
+  .shelf-btn:hover::before,
+  .btn-glow:hover::before {
+    opacity: 1;
+  }
+
+  /* === MAGNETIC SOLID PILL BUTTON === */
+  .pill-solid {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -148,27 +182,13 @@ a, button, input, textarea, select {
     font-weight: 500;
     letter-spacing: -0.01em;
     cursor: pointer;
-    will-change: transform;
-    transition:
-      transform 0.42s var(--ease-expo-out),
-      background-color 0.45s var(--ease-standard),
-      color 0.45s var(--ease-standard),
-      box-shadow 0.35s var(--ease-expo-out),
-      opacity 0.25s ease;
   }
   .pill-solid::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    opacity: 0;
     background: radial-gradient(
       110px circle at var(--gx, 50%) var(--gy, 50%),
       rgba(255, 255, 255, 0.32),
       transparent 68%
     );
-    transition: opacity 0.3s ease;
   }
   html[data-theme="dark"] .pill-solid::before {
     background: radial-gradient(
@@ -177,9 +197,6 @@ a, button, input, textarea, select {
       transparent 68%
     );
   }
-  .pill-solid:hover::before {
-    opacity: 1;
-  }
   .pill-solid:hover {
     box-shadow: 0 0 0 1px var(--button-solid-bg), 0 10px 28px -4px rgba(20, 7, 0, 0.32);
   }
@@ -187,14 +204,12 @@ a, button, input, textarea, select {
     box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.4), 0 0 28px rgba(255, 255, 255, 0.28);
   }
   .pill-solid:active {
-    transform: scale(0.95) !important;
+    transform: scale(0.95);
     box-shadow: 0 0 0 3px var(--border), 0 0 34px rgba(255, 255, 255, 0.36);
   }
 
-  /* === SHELF & ICON CONTROLS WITH INTERACTIVE GLOW === */
+  /* === SHELF & ICON CONTROLS === */
   .shelf-btn {
-    position: relative;
-    overflow: hidden;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -205,73 +220,46 @@ a, button, input, textarea, select {
     color: var(--foreground);
     background: transparent;
     cursor: pointer;
-    transition:
-      background-color 0.25s ease,
-      border-color 0.3s var(--ease-standard),
-      color 0.3s var(--ease-standard),
-      box-shadow 0.35s var(--ease-expo-out),
-      transform 0.35s var(--ease-expo-out);
   }
   .shelf-btn::before,
   .btn-glow::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    opacity: 0;
     background: radial-gradient(
-      75px circle at var(--gx, 50%) var(--gy, 50%),
-      rgba(20, 7, 0, 0.14),
-      transparent 70%
+      95px circle at var(--gx, 50%) var(--gy, 50%),
+      rgba(20, 7, 0, 0.16),
+      transparent 68%
     );
-    transition: opacity 0.28s ease;
   }
   html[data-theme="dark"] .shelf-btn::before,
   html[data-theme="dark"] .btn-glow::before {
     background: radial-gradient(
-      75px circle at var(--gx, 50%) var(--gy, 50%),
-      rgba(255, 255, 255, 0.24),
-      transparent 70%
+      95px circle at var(--gx, 50%) var(--gy, 50%),
+      rgba(255, 255, 255, 0.28),
+      transparent 68%
     );
-  }
-  .shelf-btn:hover::before,
-  .btn-glow:hover::before {
-    opacity: 1;
   }
   .shelf-btn:hover {
     background-color: var(--surface);
     border-color: var(--foreground);
-    box-shadow: 0 0 18px rgba(20, 7, 0, 0.14);
-    transform: translateY(-1px);
+    box-shadow: 0 0 0 1px rgba(20, 7, 0, 0.12), 0 8px 22px -4px rgba(20, 7, 0, 0.2);
   }
   html[data-theme="dark"] .shelf-btn:hover {
-    box-shadow: 0 0 22px rgba(255, 255, 255, 0.2);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.3), 0 0 24px rgba(255, 255, 255, 0.24);
   }
   .shelf-btn:active {
-    transform: scale(0.92);
+    transform: scale(0.93);
     box-shadow: 0 0 28px rgba(255, 255, 255, 0.32);
   }
 
-  /* Generic tactile glow utility for switches, pills, header buttons */
-  .btn-glow {
-    position: relative;
-    overflow: hidden;
-    transition:
-      transform 0.32s var(--ease-expo-out),
-      box-shadow 0.32s var(--ease-expo-out),
-      border-color 0.28s ease,
-      background-color 0.28s ease,
-      color 0.28s ease;
-  }
+  /* === GENERIC MAGNETIC + GLOW BUTTONS (Navbar, Switches, Controls, Modals) === */
   .btn-glow:hover {
-    box-shadow: 0 0 16px rgba(20, 7, 0, 0.12);
+    box-shadow: 0 0 0 1px rgba(20, 7, 0, 0.1), 0 8px 22px -4px rgba(20, 7, 0, 0.18);
   }
   html[data-theme="dark"] .btn-glow:hover {
-    box-shadow: 0 0 20px rgba(255, 255, 255, 0.18);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28), 0 0 24px rgba(255, 255, 255, 0.22);
   }
   .btn-glow:active {
-    transform: scale(0.95);
+    transform: scale(0.94);
+    box-shadow: 0 0 0 2px var(--border), 0 0 28px rgba(255, 255, 255, 0.3);
   }
 }
 
